@@ -1,0 +1,27 @@
+{
+  "name": "bili-autotrans",
+  "version": "0.1.1",
+  "description": "Bilibili web player with on-device AI translation for titles, danmaku, comments and subtitles",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/*.test.js",
+    "app": "node src/launcher.js",
+    "build:bundle": "node scripts/build-bundle.mjs"
+  },
+  "keywords": [
+    "bilibili",
+    "translation",
+    "ai",
+    "danmaku",
+    "subtitles",
+    "web-player"
+  ],
+  "license": "GPL-3.0-or-later",
+  "dependencies": {
+    "dashjs": "^5.3.0",
+    "node-llama-cpp": "^3.22.4",
+    "sherpa-onnx-node": "^2.0.3"
+  }
+}

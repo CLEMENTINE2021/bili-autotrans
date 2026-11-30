@@ -1,0 +1,119 @@
+name: Release packages
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm test
+
+  package:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            kind: linux
+          - os: windows-latest
+            kind: windows
+          - os: macos-latest # Apple Silicon (arm64)
+            kind: macos
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Compute version
+        id: ver
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=$(node -p "require('./package.json').version")-dev" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build app bundle
+        run: npm run build:bundle
+
+      - name: Smoke test the bundle
+        run: node scripts/smoke-test.mjs --bundle
+
+      - name: Package (Linux)
+        if: matrix.kind == 'linux'
+        run: sh packaging/linux/package-linux.sh "${{ steps.ver.outputs.value }}"
+
+      - name: Package (macOS)
+        if: matrix.kind == 'macos'
+        run: sh packaging/macos/package-macos.sh "${{ steps.ver.outputs.value }}"
+
+      - name: Package (Windows)
+        if: matrix.kind == 'windows'
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DMyAppVersion=${{ steps.ver.outputs.value }}" packaging\windows\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # Install the package exactly as a user would, then smoke-test the installed copy.
+      - name: Install and smoke test (Linux .deb)
+        if: matrix.kind == 'linux'
+        run: |
+          sudo apt-get install -y ./dist/release/*.deb
+          node scripts/smoke-test.mjs /opt/bili-autotrans
+
+      - name: Install and smoke test (macOS .dmg)
+        if: matrix.kind == 'macos'
+        run: |
+          hdiutil attach dist/release/*.dmg -mountpoint /tmp/pp-dmg -nobrowse -quiet
+          cp -R /tmp/pp-dmg/BiliAutoTrans.app /tmp/BiliAutoTrans.app
+          hdiutil detach /tmp/pp-dmg -quiet
+          node scripts/smoke-test.mjs /tmp/BiliAutoTrans.app/Contents/Resources/app
+
+      - name: Install and smoke test (Windows setup.exe)
+        if: matrix.kind == 'windows'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist\release\*-setup.exe | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP 'pp-installed'
+          Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$dir" -Wait
+          node scripts/smoke-test.mjs $dir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.kind }}
+          path: dist/release/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+      - name: Create GitHub release
+        run: gh release create "$GITHUB_REF_NAME" release-files/* --generate-notes --title "$GITHUB_REF_NAME"

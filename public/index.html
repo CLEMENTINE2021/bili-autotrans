@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bili AutoTrans</title>
+  <link rel="stylesheet" href="/styles.css?v=52" />
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"></div>
+
+  <div class="app-layout">
+    <header class="app-header">
+      <button id="brandHomeBtn" type="button" class="brand-title" title="返回首页推荐" data-i18n-title="header.brandTitle">Bili AutoTrans</button>
+
+      <form id="searchForm" class="search-bar" role="search" autocomplete="off">
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="搜索视频，或粘贴 BV / av 号、视频链接"
+          aria-label="搜索视频或输入视频链接"
+          data-i18n-placeholder="header.searchPlaceholder"
+          data-i18n-aria-label="header.searchAriaLabel"
+          required
+        />
+        <button id="searchBtn" type="submit" class="btn btn-primary" data-i18n="header.searchButton">搜索</button>
+      </form>
+
+      <div class="header-actions">
+        <span id="translatorModelStatus" class="status-tag hidden" aria-live="polite"></span>
+        <div id="siteLangMenu" class="header-pop-menu">
+          <button
+            id="siteLangBtn"
+            type="button"
+            class="header-btn header-pop-trigger header-lang-btn"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            title="优先使用 B 站官方多语言接口，未覆盖的内容由本地 Index-Translate-2B 补翻"
+          >English</button>
+          <div id="siteLangPop" class="hud-pop hud-pop-down">
+            <div class="hud-pop-section">
+              <div class="hud-pop-label" data-i18n="header.langMenuLabel">目标语言</div>
+              <div id="siteLangList" class="hud-opt-list" role="listbox" aria-label="界面语言" data-i18n-aria-label="header.langListAriaLabel"></div>
+            </div>
+          </div>
+          <select id="siteLangSelect" hidden aria-hidden="true">
+            <option value="en">英语 (English)</option>
+          </select>
+        </div>
+        <button
+          id="accountBtn"
+          type="button"
+          class="header-btn auth-header-btn"
+          title="B 站账号与会话设置"
+          data-i18n-title="header.accountBtnTitle"
+        >
+          <img id="accountAvatar" class="auth-mini-avatar hidden" referrerpolicy="no-referrer" alt="" />
+          <span class="dot is-bad" id="authDot"></span>
+          <span id="accountBtnText">登录</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- 首页：推荐流 / 搜索结果 -->
+      <section id="homeView" class="home-view">
+        <div id="recentSection" class="recent-strip hidden">
+          <span class="strip-label" data-i18n="home.recent">最近</span>
+          <div id="recentList" class="recent-scroll"></div>
+          <button id="clearHistoryBtn" type="button" class="header-btn" data-i18n="home.clearHistory">清空</button>
+        </div>
+
+        <article class="panel">
+          <div class="panel-bar">
+            <div id="feedHeader" class="panel-bar-main">
+              <div class="seg-tabs" role="tablist" aria-label="推荐流" data-i18n-aria-label="home.feedTablistAria">
+                <button type="button" class="seg-tab active" data-feed-kind="recommended" role="tab" aria-selected="true" data-i18n="home.tabRecommended">推荐</button>
+                <button type="button" class="seg-tab" data-feed-kind="top100" role="tab" aria-selected="false" data-i18n="home.tabTop100">热门 Top 100</button>
+              </div>
+              <button id="refreshFeedBtn" type="button" class="header-btn" data-i18n="home.refreshFeed">换一批</button>
+            </div>
+
+            <div id="searchHeader" class="panel-bar-main hidden">
+              <div class="search-summary">
+                <button id="clearSearchBtn" type="button" class="header-btn" title="退出搜索，回到推荐" data-i18n-title="home.clearSearchTitle">✕</button>
+                <span id="searchSummary"></span>
+              </div>
+              <div class="panel-bar-actions">
+                <div id="searchOrderMenu" class="header-pop-menu">
+                  <button
+                    id="searchOrderBtn"
+                    type="button"
+                    class="header-btn header-pop-trigger"
+                    aria-haspopup="listbox"
+                    aria-expanded="false"
+                    aria-label="排序"
+                    data-i18n-aria-label="home.sortAria"
+                  >综合排序</button>
+                  <div id="searchOrderPop" class="hud-pop hud-pop-down">
+                    <div class="hud-pop-section" data-mirror="searchOrderSelect" data-close-on-pick>
+                      <div class="hud-opt-list" role="listbox" aria-label="排序" data-i18n-aria-label="home.sortAria"></div>
+                    </div>
+                  </div>
+                  <select id="searchOrderSelect" hidden aria-hidden="true">
+                    <option value="totalrank" data-i18n="home.sortTotalrank">综合排序</option>
+                    <option value="click" data-i18n="home.sortClick">最多播放</option>
+                    <option value="pubdate" data-i18n="home.sortPubdate">最新发布</option>
+                    <option value="dm" data-i18n="home.sortDm">最多弹幕</option>
+                    <option value="stow" data-i18n="home.sortStow">最多收藏</option>
+                  </select>
+                </div>
+
+                <div id="searchDurationMenu" class="header-pop-menu">
+                  <button
+                    id="searchDurationBtn"
+                    type="button"
+                    class="header-btn header-pop-trigger"
+                    aria-haspopup="listbox"
+                    aria-expanded="false"
+                    aria-label="时长"
+                    data-i18n-aria-label="home.durationAria"
+                  >全部时长</button>
+                  <div id="searchDurationPop" class="hud-pop hud-pop-down">
+                    <div class="hud-pop-section" data-mirror="searchDurationSelect" data-close-on-pick>
+                      <div class="hud-opt-list" role="listbox" aria-label="时长" data-i18n-aria-label="home.durationAria"></div>
+                    </div>
+                  </div>
+                  <select id="searchDurationSelect" hidden aria-hidden="true">
+                    <option value="0" data-i18n="home.durationAll">全部时长</option>
+                    <option value="1" data-i18n="home.durationUnder10">10 分钟以下</option>
+                    <option value="2" data-i18n="home.duration10to30">10–30 分钟</option>
+                    <option value="3" data-i18n="home.duration30to60">30–60 分钟</option>
+                    <option value="4" data-i18n="home.durationOver60">60 分钟以上</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="feedError" class="error-banner hidden" role="alert"></div>
+          <div id="feedGrid" class="video-grid"></div>
+          <div class="tiled-actions">
+            <button id="loadMoreBtn" type="button" class="tiled-btn hidden" data-i18n="home.loadMore">加载更多</button>
+          </div>
+        </article>
+      </section>
+
+      <!-- 播放页 -->
+      <section id="playerSection" class="player-view hidden">
+        <article class="panel player-panel">
+          <div class="panel-title-row">
+            <div class="title-block">
+              <h2 id="videoTitle" class="detail-title">--</h2>
+              <p id="partSubtitle" class="detail-subtitle hidden"></p>
+            </div>
+            <a id="bvidLink" class="header-btn" href="#" target="_blank" rel="noreferrer">
+              <span id="bvidText">--</span>
+              <span class="bvid-link-hint" data-i18n="player.openBiliOrigin">在 B 站原站打开</span>
+            </a>
+          </div>
+
+          <div class="player-grid">
+            <div class="stage-wrap">
+              <canvas id="ambientCanvas" class="ambient-blur" width="64" height="36" aria-hidden="true"></canvas>
+              <div class="video-stage" id="videoStage">
+                <video id="videoPlayer" playsinline></video>
+                <div id="danmakuLayer" class="danmaku-layer" aria-hidden="true"></div>
+                <div id="subtitleOverlay" class="subtitle-overlay hidden" aria-live="polite"></div>
+                <div id="playerOverlay" class="player-overlay hidden">
+                  <div class="spinner"></div>
+                  <span id="overlayMessage" data-i18n="player.loadingOverlay">正在加载…</span>
+                </div>
+                <div id="playerControlsOverlay" class="player-hud">
+                  <div class="seek-wrap">
+                    <div class="seek-track">
+                      <div id="playerSeekBuffered" class="seek-buffered"></div>
+                      <div id="playerSeekFill" class="seek-fill"></div>
+                    </div>
+                    <input id="playerSeekInput" class="seek-input" type="range" min="0" max="1000" value="0" aria-label="播放进度" data-i18n-aria-label="player.seekAria" />
+                  </div>
+                  <div class="hud-row">
+                    <div class="hud-group">
+                      <button id="playPauseBtn" type="button" class="hud-btn hud-btn-icon" aria-label="播放" title="播放 / 暂停 (Space)" data-i18n-title="player.playPauseTitle">
+                        <svg class="hud-icon-play" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                          <path d="M4.2 3.1a.6.6 0 0 1 .9-.52l8.1 4.9a.6.6 0 0 1 0 1.04l-8.1 4.9a.6.6 0 0 1-.9-.52V3.1z" />
+                        </svg>
+                        <svg class="hud-icon-pause" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                          <rect x="3.6" y="2.8" width="3" height="10.4" rx="0.8" />
+                          <rect x="9.4" y="2.8" width="3" height="10.4" rx="0.8" />
+                        </svg>
+                      </button>
+                      <span id="timeDisplay" class="hud-time">0:00 / 0:00</span>
+                    </div>
+                    <div class="hud-group">
+                      <div class="hud-menu">
+                        <button id="hudDanmakuBtn" type="button" class="hud-btn hud-menu-trigger active" title="弹幕" data-i18n="danmaku.label" data-i18n-title="danmaku.label">弹幕</button>
+                        <div class="hud-pop hud-pop-wide">
+                          <div class="hud-page" data-hud-page="main">
+                            <div class="hud-pop-section">
+                              <button id="danmakuToggleBtn" type="button" class="hud-opt active" title="开启或关闭弹幕" data-i18n-title="danmaku.toggleTitle">弹幕 · 开</button>
+                              <button id="danmakuTranslateBtn" type="button" class="hud-opt active">弹幕翻译 · 开</button>
+                            </div>
+                            <div class="hud-pop-section">
+                              <button type="button" class="hud-opt hud-opt-nav" data-hud-goto="advanced">
+                                <span data-i18n="common.advancedSettings">高级设置</span><span class="hud-opt-hint" id="hudDanmakuHint"></span>
+                              </button>
+                            </div>
+                          </div>
+                          <div class="hud-page hidden" data-hud-page="advanced">
+                            <div class="hud-pop-section">
+                              <button type="button" class="hud-opt hud-opt-back" data-hud-goto="main" data-i18n="danmaku.advancedBack">‹ 弹幕高级设置</button>
+                            </div>
+                            <div class="hud-pop-section" data-mirror="danmakuOpacitySelect">
+                              <div class="hud-pop-label" data-i18n="danmaku.opacity">不透明度</div>
+                              <div class="hud-opt-list inline"></div>
+                            </div>
+                            <div class="hud-pop-section" data-mirror="danmakuDensitySelect">
+                              <div class="hud-pop-label" data-i18n="danmaku.density">密度</div>
+                              <div class="hud-opt-list inline"></div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="hud-menu">
+                        <button id="hudSubtitleBtn" type="button" class="hud-btn hud-menu-trigger" title="字幕" data-i18n="subtitle.hudBtn" data-i18n-title="subtitle.hudBtn">字幕</button>
+                        <div class="hud-pop hud-pop-wide">
+                          <div class="hud-page" data-hud-page="main">
+                            <div class="hud-pop-section">
+                              <button id="subtitleToggleBtn" type="button" class="hud-opt active" title="开启或关闭字幕">字幕 · 检测中</button>
+                              <button id="subtitleTranslateBtn" type="button" class="hud-opt active" title="开启或关闭本地机器字幕翻译" data-i18n-title="subtitle.translateToggleTitle">字幕翻译 · 开</button>
+                              <button id="subtitleAsrBtn" type="button" class="hud-opt" title="在原生字幕与本地 SenseVoice 语音识音之间切换" data-i18n-title="subtitle.hudSourceTitle">输入源: 切换识音</button>
+                            </div>
+                            <div class="hud-pop-section" data-mirror="subtitleTrackSelect">
+                              <div class="hud-pop-label" data-i18n="subtitle.tracksLabel">字幕轨道</div>
+                              <div class="hud-opt-list"></div>
+                            </div>
+                            <div class="hud-pop-section">
+                              <button type="button" class="hud-opt hud-opt-nav" data-hud-goto="advanced">
+                                <span data-i18n="common.advancedSettings">高级设置</span><span class="hud-opt-hint" id="hudSubtitleHint"></span>
+                              </button>
+                            </div>
+                          </div>
+                          <div class="hud-page hidden" data-hud-page="advanced">
+                            <div class="hud-pop-section">
+                              <button type="button" class="hud-opt hud-opt-back" data-hud-goto="main" data-i18n="subtitle.hudBack">‹ 字幕高级设置</button>
+                            </div>
+                            <div class="hud-pop-section">
+                              <button id="subtitleBilingualBtn" type="button" class="hud-opt active" title="同时显示译文与原文" data-i18n="subtitle.bilingual">双语显示</button>
+                            </div>
+                            <div class="hud-pop-section" data-mirror="subtitleSizeSelect">
+                              <div class="hud-pop-label" data-i18n="subtitle.sizeLabel">字幕大小</div>
+                              <div class="hud-opt-list inline"></div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="hud-menu">
+                        <button id="hudSpeedBtn" type="button" class="hud-btn hud-menu-trigger" title="播放倍速" data-i18n-title="player.speedTitle">倍速</button>
+                        <div class="hud-pop">
+                          <div class="hud-pop-section" data-mirror="speedSelect" data-close-on-pick>
+                            <div class="hud-opt-list"></div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="hud-menu">
+                        <button id="hudQualityBtn" type="button" class="hud-btn hud-menu-trigger" title="画质" data-i18n-title="player.qualityTitle">画质</button>
+                        <div class="hud-pop hud-pop-wide">
+                          <div class="hud-page" data-hud-page="main">
+                            <div class="hud-pop-section">
+                              <div id="resolutionList" class="hud-opt-list"></div>
+                            </div>
+                            <div class="hud-pop-section">
+                              <button type="button" class="hud-opt hud-opt-nav" data-hud-goto="advanced">
+                                <span data-i18n="common.advancedSettings">高级设置</span><span class="hud-opt-hint" id="hudCodecHint"></span>
+                              </button>
+                            </div>
+                          </div>
+                          <div class="hud-page hidden" data-hud-page="advanced">
+                            <div class="hud-pop-section">
+                              <button type="button" class="hud-opt hud-opt-back" data-hud-goto="main" data-i18n="player.qualityBack">‹ 画质高级设置</button>
+                            </div>
+                            <div class="hud-pop-section">
+                              <div class="hud-pop-label" data-i18n="player.codecLabel">编码方式</div>
+                              <div id="codecList" class="hud-opt-list"></div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="hud-menu">
+                        <button id="hudVolumeBtn" type="button" class="hud-btn hud-menu-trigger" title="音量 (M 静音)" data-i18n-title="player.volumeTitle">音量</button>
+                        <div class="hud-pop hud-pop-wide">
+                          <div class="hud-pop-section">
+                            <button id="muteBtn" type="button" class="hud-opt" title="静音 (M)" data-i18n-title="player.muteTitle">静音</button>
+                            <div class="hud-slider-row">
+                              <input id="volumeRange" class="volume-slider" type="range" min="0" max="1" step="0.05" value="1" aria-label="音量" data-i18n-aria-label="player.volumeAria" />
+                              <span id="volumeValue" class="hud-opt-hint">100%</span>
+                            </div>
+                          </div>
+                          <div class="hud-pop-section" data-mirror="audioTrackSelect">
+                            <div class="hud-pop-label" data-i18n="player.audioQualityLabel">音质</div>
+                            <div class="hud-opt-list"></div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <button id="stageFullscreenBtn" type="button" class="hud-btn hud-btn-icon" aria-label="全屏" title="全屏 (F / 双击画面)" data-i18n-title="player.fullscreenTitle">
+                        <svg class="hud-icon-enter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M2.5 6V3.2a.7.7 0 0 1 .7-.7H6M10 2.5h2.8a.7.7 0 0 1 .7.7V6M13.5 10v2.8a.7.7 0 0 1-.7.7H10M6 13.5H3.2a.7.7 0 0 1-.7-.7V10" />
+                        </svg>
+                        <svg class="hud-icon-exit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M6 2.5v2.8a.7.7 0 0 1-.7.7H2.5M13.5 6h-2.8a.7.7 0 0 1-.7-.7V2.5M10 13.5v-2.8a.7.7 0 0 1 .7-.7h2.8M2.5 10h2.8a.7.7 0 0 1 .7.7v2.8" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- 数据源：由 app.js / subtitleUi.js 维护，HUD 菜单镜像显示 -->
+                  <div class="hud-sources" hidden>
+                    <select id="videoTrackSelect" aria-label="画质" data-i18n-aria-label="player.quality"></select>
+                    <select id="audioTrackSelect" aria-label="音质" data-i18n-aria-label="player.audioQualityLabel"></select>
+                    <select id="speedSelect" aria-label="倍速" data-i18n-aria-label="player.speed">
+                      <option value="0.5">0.5x</option>
+                      <option value="0.75">0.75x</option>
+                      <option value="1" selected>1x</option>
+                      <option value="1.25">1.25x</option>
+                      <option value="1.5">1.5x</option>
+                      <option value="2">2x</option>
+                    </select>
+                    <select id="subtitleTrackSelect" class="hidden" aria-label="字幕轨道" data-i18n-aria-label="subtitle.tracksLabel"></select>
+                    <select id="subtitleSizeSelect" aria-label="字幕大小" data-i18n-aria-label="subtitle.sizeLabel">
+                      <option value="0.8" data-i18n="subtitle.sizeSmall">小</option>
+                      <option value="1" selected data-i18n="subtitle.sizeMedium">中</option>
+                      <option value="1.25" data-i18n="subtitle.sizeLarge">大</option>
+                      <option value="1.5" data-i18n="subtitle.sizeXLarge">特大</option>
+                    </select>
+                    <select id="danmakuOpacitySelect" aria-label="弹幕不透明度" data-i18n-aria-label="danmaku.opacity">
+                      <option value="0.95">95%</option>
+                      <option value="0.75">75%</option>
+                      <option value="0.5">50%</option>
+                    </select>
+                    <select id="danmakuDensitySelect" aria-label="弹幕密度" data-i18n-aria-label="danmaku.density">
+                      <option value="sparse" data-i18n="danmaku.densitySparse">精简</option>
+                      <option value="balanced" selected data-i18n="danmaku.densityBalanced">适中</option>
+                      <option value="full" data-i18n="danmaku.densityFull">原量</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <aside class="side-list" aria-label="选集与相关推荐" data-i18n-aria-label="player.sideAria">
+              <div id="sideTabs" class="tiled-actions side-tabs hidden" role="tablist">
+                <button type="button" class="tiled-btn active" data-side-tab="pages" role="tab"><span data-i18n="player.tabParts">选集</span> <span id="pagesCount">0</span></button>
+                <button type="button" class="tiled-btn" data-side-tab="related" role="tab" data-i18n="player.tabRelated">相关推荐</button>
+              </div>
+              <div id="pagesList" class="side-scroll hidden"></div>
+              <div id="relatedList" class="side-scroll"></div>
+            </aside>
+          </div>
+
+          <div id="errorBanner" class="error-banner flush hidden" role="alert"></div>
+        </article>
+
+        <details id="subtitlesPanel" class="panel">
+          <summary class="panel-title-row summary-row">
+            <span class="section-title"><span data-i18n="subtitle.panelTitle">本地机器翻译</span> <span id="subtitlesCount" class="count-tag">0</span></span>
+            <span id="subtitlesSummaryHint" class="meta-text"></span>
+            <span class="summary-toggle-label summary-label-expand" data-i18n="common.expand">展开</span>
+            <span class="summary-toggle-label summary-label-collapse" data-i18n="common.collapse">收起</span>
+          </summary>
+
+          <div class="lmt-split">
+            <div class="lmt-left-pane">
+              <div id="lmtBpCanvas" class="bp-canvas" aria-label="字幕处理节点连线图" data-i18n-aria-label="subtitle.canvasAria">
+                <svg id="lmtBpWires" class="bp-wires" aria-hidden="true">
+                  <defs>
+                    <marker id="bpArrowOk" viewBox="0 0 10 10" markerWidth="9" markerHeight="9" refX="6.7" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+                      <path class="bp-arrow-head is-ok" d="M 2.5 1.8 L 7.5 5 L 2.5 8.2" />
+                    </marker>
+                    <marker id="bpArrowBad" viewBox="0 0 10 10" markerWidth="9" markerHeight="9" refX="6.7" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+                      <path class="bp-arrow-head is-bad" d="M 2.5 1.8 L 7.5 5 L 2.5 8.2" />
+                    </marker>
+                  </defs>
+                  <path id="lmtWireSrcTr" class="bp-wire is-bad" />
+                  <path id="lmtWireTrOut" class="bp-wire is-bad" />
+                </svg>
+
+                <div class="lmt-flow-grid">
+                  <!-- 模块 1：输入源 -->
+                  <div id="lmtStepSource" class="lmt-flow-step bp-node">
+                    <div class="lmt-step-head" role="status">
+                      <div class="lmt-step-top">
+                        <span class="lmt-step-title" data-i18n="subtitle.nodeSource">输入源</span>
+                      </div>
+                    </div>
+
+                    <div id="lmtSourcePins" class="bp-pins is-bad">
+                      <span class="bp-pin-spacer"></span>
+                      <span id="lmtPinSourceOut" class="bp-pin bp-pin-out is-bad">
+                        <span id="lmtSourcePinText" class="bp-pin-text">无原生字幕</span>
+                      </span>
+                    </div>
+
+                    <div class="lmt-step-controls">
+                      <div class="hud-pop-section">
+                        <button id="lmtSubtitleEnableBtn" type="button" class="hud-opt bp-toggle-row is-checked" role="switch" aria-checked="true" title="开启或关闭字幕（总开关）" data-i18n-label="common.enable" data-i18n-title="subtitle.masterTitle">
+                          <span class="bp-toggle-label">开启</span>
+                          <span class="bp-toggle-box" aria-hidden="true"></span>
+                        </button>
+                      </div>
+                      <div class="hud-pop-section">
+                        <div class="hud-pop-label" data-i18n="subtitle.inputMode">输入模式</div>
+                        <div class="hud-opt-list inline" role="tablist" aria-label="输入源模式" data-i18n-aria-label="subtitle.inputModeAria">
+                          <button id="lmtModeNativeBtn" type="button" class="hud-opt active" role="tab" aria-selected="true" data-i18n="subtitle.modeNative">原生</button>
+                          <button id="lmtModeAsrBtn" type="button" class="hud-opt" role="tab" aria-selected="false" data-i18n="subtitle.modeAsr">识音</button>
+                        </div>
+                      </div>
+                      <div id="lmtNativeSection" class="hud-pop-section">
+                        <div class="hud-pop-label" data-i18n="subtitle.nativeTracks">原生轨道</div>
+                        <div id="lmtNativeTrackWrap" class="lmt-select-wrap hidden">
+                          <div id="lmtNativeTrackMenu" class="header-pop-menu lmt-lang-menu">
+                            <button
+                              id="lmtNativeTrackBtn"
+                              type="button"
+                              class="header-btn header-pop-trigger lmt-lang-btn"
+                              aria-haspopup="listbox"
+                              aria-expanded="false"
+                              aria-label="原生轨道"
+                              data-i18n-aria-label="subtitle.nativeTracks"
+                            ></button>
+                            <div id="lmtNativeTrackPop" class="hud-pop hud-pop-down hud-pop-align-start">
+                              <div class="hud-pop-section">
+                                <div id="lmtNativeTrackList" class="hud-opt-list" role="listbox" aria-label="原生轨道" data-i18n-aria-label="subtitle.nativeTracks"></div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                        <div id="lmtNativeTrackEmpty" class="hud-pop-label lmt-notice hidden"></div>
+                      </div>
+                      <div id="lmtAsrSection" class="hud-pop-section hidden">
+                        <div class="hud-pop-label" data-i18n="subtitle.asrHeading">本地 SenseVoice</div>
+                        <div id="lmtAsrDetailLabel" class="hud-pop-label lmt-notice" data-i18n="subtitle.asrReadyHint">准备识别语音…</div>
+                        <button id="lmtAsrRetryBtn" type="button" class="hud-opt hidden" data-i18n="subtitle.asrRetry">重新识音</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 模块 2：翻译 -->
+                  <div id="lmtStepTranslate" class="lmt-flow-step bp-node">
+                    <div class="lmt-step-head" role="status">
+                      <div class="lmt-step-top">
+                        <span class="lmt-step-title" data-i18n="subtitle.nodeTranslate">翻译</span>
+                      </div>
+                      <div id="lmtMeterTrack" class="lmt-meter-track hidden" aria-hidden="true">
+                        <div id="lmtMeterFill" class="lmt-meter-fill"></div>
+                      </div>
+                    </div>
+
+                    <div id="lmtTranslatePins" class="bp-pins is-bad">
+                      <span id="lmtPinTranslateIn" class="bp-pin bp-pin-in is-bad">
+                        <span class="bp-pin-text" data-i18n="subtitle.pinIn">输入</span>
+                      </span>
+                      <span id="lmtPinTranslateOut" class="bp-pin bp-pin-out is-bad">
+                        <span id="lmtTranslatePinText" class="bp-pin-text">译为 英语</span>
+                      </span>
+                    </div>
+
+                    <div class="lmt-step-controls">
+                      <div class="hud-pop-section">
+                        <button id="lmtTranslateToggleBtn" type="button" class="hud-opt bp-toggle-row is-checked" role="switch" aria-checked="true" title="开启或关闭本地机器字幕翻译" data-i18n-label="common.enable" data-i18n-title="subtitle.translateToggleTitle">
+                          <span class="bp-toggle-label">开启</span>
+                          <span class="bp-toggle-box" aria-hidden="true"></span>
+                        </button>
+                      </div>
+                      <div class="hud-pop-section">
+                        <div class="hud-pop-label" data-i18n="subtitle.targetLang">目标语言</div>
+                        <div class="lmt-select-wrap">
+                          <div id="lmtTargetLangMenu" class="header-pop-menu lmt-lang-menu">
+                            <button
+                              id="lmtTargetLangBtn"
+                              type="button"
+                              class="header-btn header-pop-trigger lmt-lang-btn"
+                              aria-haspopup="listbox"
+                              aria-expanded="false"
+                              aria-label="字幕翻译目标语言"
+                              title="切换译入目标语言"
+                              data-i18n-aria-label="subtitle.targetLangAria"
+                              data-i18n-title="subtitle.targetLangTitle"
+                            >English</button>
+                            <div id="lmtTargetLangPop" class="hud-pop hud-pop-down hud-pop-align-start">
+                              <div class="hud-pop-section" data-mirror="lmtTargetLangSelect" data-close-on-pick>
+                                <div class="hud-opt-list" role="listbox" aria-label="字幕翻译目标语言" data-i18n-aria-label="subtitle.targetLangAria"></div>
+                              </div>
+                            </div>
+                            <select id="lmtTargetLangSelect" hidden aria-hidden="true"></select>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="hud-pop-section">
+                        <button id="translateAllSubtitlesBtn" type="button" class="hud-opt hidden" data-i18n="subtitle.translateAll">翻译全部字幕</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 模块 3：输出 -->
+                  <div id="lmtStepOutput" class="lmt-flow-step bp-node">
+                    <div class="lmt-step-head" role="status">
+                      <div class="lmt-step-top">
+                        <span class="lmt-step-title" data-i18n="subtitle.nodeOutput">输出</span>
+                      </div>
+                    </div>
+
+                    <div id="lmtOutputPins" class="bp-pins is-bad">
+                      <span id="lmtPinOutputIn" class="bp-pin bp-pin-in bp-pin-wide is-bad">
+                        <span id="lmtOutputPinText" class="bp-pin-text">关闭状态</span>
+                      </span>
+                    </div>
+
+                    <div class="lmt-step-controls">
+                      <div class="hud-pop-section">
+                        <button id="lmtBilingualBtn" type="button" class="hud-opt bp-toggle-row is-checked" role="switch" aria-checked="true" title="同时显示译文与原文" data-i18n-label="subtitle.bilingual">
+                          <span class="bp-toggle-label">双语显示</span>
+                          <span class="bp-toggle-box" aria-hidden="true"></span>
+                        </button>
+                      </div>
+                      <div class="hud-pop-section">
+                        <div class="hud-pop-label" data-i18n="subtitle.sizeLabel">字幕大小</div>
+                        <div class="hud-opt-list inline" role="group" aria-label="字幕大小" data-i18n-aria-label="subtitle.sizeLabel">
+                          <button type="button" class="hud-opt" data-sub-size="0.8" data-i18n="subtitle.sizeSmall">小</button>
+                          <button type="button" class="hud-opt active" data-sub-size="1" data-i18n="subtitle.sizeMedium">中</button>
+                          <button type="button" class="hud-opt" data-sub-size="1.25" data-i18n="subtitle.sizeLarge">大</button>
+                          <button type="button" class="hud-opt" data-sub-size="1.5" data-i18n="subtitle.sizeXLarge">特大</button>
+                        </div>
+                      </div>
+                      <div class="hud-pop-section">
+                        <button id="exportSubtitlesVttBtn" type="button" class="hud-opt hidden" data-i18n="subtitle.exportVtt">导出 .vtt</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="column-divider"></div>
+
+            <div class="lmt-timeline-pane">
+              <div class="lmt-timeline-head">
+                <span class="lmt-step-title" data-i18n="subtitle.timelineTitle">字幕时间轴</span>
+                <span id="subtitlesTimelineHint" class="meta-text">点击时间行可跳播</span>
+              </div>
+              <div class="lmt-timeline-scroll">
+                <div id="subtitlesTimelineList" class="timeline-list"></div>
+                <div id="subtitlesTimelineEmpty" class="lmt-timeline-empty meta-text" data-i18n="subtitle.timelineEmpty">暂无字幕内容</div>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <article class="panel">
+          <div class="merged-content">
+            <div class="uploader-side">
+              <img id="uploaderAvatar" class="avatar" referrerpolicy="no-referrer" alt="" />
+              <div id="uploaderName" class="uploader-name">--</div>
+              <div id="publishDate" class="meta-text">--</div>
+            </div>
+            <div class="column-divider"></div>
+            <div class="intro-side">
+              <div id="statsRow" class="stats-row"></div>
+              <div class="body-divider"></div>
+              <pre id="videoDesc" class="info-desc"></pre>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-title-row">
+            <span class="section-title"><span data-i18n="comments.title">评论</span> <span id="commentsTotalCount" class="count-tag">0</span></span>
+            <div class="seg-tabs" role="tablist">
+              <button type="button" class="seg-tab active" data-comment-sort="top" role="tab" aria-selected="true" data-i18n="comments.sortTop">按热度</button>
+              <button type="button" class="seg-tab" data-comment-sort="newest" role="tab" aria-selected="false" data-i18n="comments.sortNewest">按时间</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div id="commentsError" class="error-banner hidden" role="alert"></div>
+            <div id="commentsList" class="comments-list"></div>
+          </div>
+          <div class="panel-footer">
+            <button id="commentsLoadMoreBtn" type="button" class="header-btn hidden" data-i18n="comments.loadMore">加载更多评论</button>
+            <span id="commentsStatusText" class="meta-text"></span>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-dialog auth-modal-dialog">
+      <div class="modal-header">
+        <h3 id="authModalTitle" class="modal-title">B 站账号登录</h3>
+        <button id="authModalCloseBtn" type="button" class="modal-close-btn" aria-label="关闭" data-i18n-aria-label="common.close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="authModalError" class="error-banner hidden" role="alert"></div>
+
+        <section id="authAccountSection" class="auth-section hidden">
+          <div class="auth-profile-card">
+            <img id="authProfileAvatar" class="avatar auth-profile-avatar hidden" referrerpolicy="no-referrer" alt="" />
+            <div class="auth-profile-meta">
+              <div class="auth-profile-name-row">
+                <span id="authProfileName" class="auth-profile-name">--</span>
+                <span id="authProfileVip" class="status-tag auth-vip-tag hidden">大会员</span>
+              </div>
+            </div>
+          </div>
+          <div class="auth-account-actions">
+            <button id="authSwitchQrBtn" type="button" class="header-btn" data-i18n="auth.switchAccount">切换账号</button>
+            <button id="authLogoutBtn" type="button" class="header-btn auth-logout-btn" data-i18n="auth.logout">退出登录</button>
+          </div>
+        </section>
+
+        <section id="authQrSection" class="auth-section">
+          <p class="auth-intro" data-i18n="auth.intro">登录后可观看高清画质、加载原生字幕。任选一种方式：</p>
+
+          <div class="auth-method">
+            <div class="auth-method-head">
+              <span class="auth-method-title" data-i18n="auth.methodQrTitle">方式一 · 手机扫码</span>
+              <button id="authQrRefreshBtn" type="button" class="btn-link hidden" data-i18n="auth.qrRefresh">刷新二维码</button>
+            </div>
+            <div class="auth-qr-wrap">
+              <div id="authQrBox" class="auth-qr-box" aria-live="polite"></div>
+              <div class="auth-qr-meta">
+                <div id="authQrStatus" class="auth-qr-status">正在生成二维码…</div>
+                <p class="auth-method-hint"><span data-i18n="auth.qrHintPrefix">打开 </span><b data-i18n="auth.qrHintApp">哔哩哔哩</b><span data-i18n="auth.qrHintMid"> App，用 </span><b data-i18n="auth.qrHintScan">扫一扫</b><span data-i18n="auth.qrHintSuffix"> 扫码，再在手机上确认登录。</span></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="auth-method">
+            <div class="auth-method-head">
+              <span class="auth-method-title" data-i18n="auth.methodBrowserTitle">方式二 · 从电脑浏览器导入</span>
+              <button id="authBrowserRescanBtn" type="button" class="btn-link" data-i18n="auth.browserRescan">重新检测</button>
+            </div>
+            <p class="auth-method-hint" data-i18n="auth.browserHint">已经在本机浏览器登录过 B 站？点一下即可导入。</p>
+            <div id="authBrowserList" class="auth-browser-list" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <details id="authAdvancedDetails" class="auth-advanced">
+          <summary class="auth-advanced-summary" data-i18n="auth.advancedSummary">高级</summary>
+          <div class="auth-advanced-body">
+            <div id="authAdvancedAccount" class="auth-advanced-block hidden">
+              <div class="auth-advanced-row">
+                <span class="hud-pop-label auth-advanced-label" data-i18n="auth.currentCreds">当前凭据</span>
+                <button id="authVerifyBtn" type="button" class="btn-link" data-i18n="auth.verifySession">验证会话</button>
+              </div>
+              <div class="meta-text"><span id="authSourceTag">已登录</span> · <span id="authProfileMid">--</span></div>
+              <div id="authMaskedCookie" class="meta-text auth-masked-cookie">--</div>
+            </div>
+
+            <div class="auth-advanced-block">
+              <span class="hud-pop-label auth-advanced-label" data-i18n="auth.manualCookieHeading">手动粘贴 Cookie</span>
+              <textarea
+                id="authCookieInput"
+                class="cookie-textarea"
+                rows="3"
+                placeholder="粘贴 B 站 Cookie"
+                data-i18n-placeholder="auth.manualCookiePlaceholder"
+              ></textarea>
+              <div class="auth-override-actions">
+                <button id="authCookieSaveBtn" type="button" class="btn btn-primary" data-i18n="auth.manualCookieSave">验证并登录</button>
+              </div>
+            </div>
+
+            <div id="authFunctionsSection" class="auth-functions-section">
+              <div class="hud-pop-label auth-func-heading" data-i18n="auth.cookieFunctionsHeading">登录凭据用于</div>
+              <div class="auth-func-list">
+                <button
+                  id="authFuncHighResBtn"
+                  type="button"
+                  class="hud-opt bp-toggle-row is-checked"
+                  role="switch"
+                  aria-checked="true"
+                  title="请求播放流时附带登录凭据（关闭则回退至 try_look）"
+                  data-i18n-label="auth.funcHighRes"
+                  data-i18n-title="auth.funcHighResTitle"
+                >
+                  <span class="bp-toggle-label">高清 / 大会员画质</span>
+                  <span class="bp-toggle-box" aria-hidden="true"></span>
+                </button>
+                <button
+                  id="authFuncSubtitleBtn"
+                  type="button"
+                  class="hud-opt bp-toggle-row is-checked"
+                  role="switch"
+                  aria-checked="true"
+                  title="请求视频详情接口时附带登录凭据以解锁原生字幕"
+                  data-i18n-label="auth.funcSubtitle"
+                  data-i18n-title="auth.funcSubtitleTitle"
+                >
+                  <span class="bp-toggle-label">原生 / AI 字幕</span>
+                  <span class="bp-toggle-box" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="auth-advanced-row">
+              <span id="sessionText" class="meta-text auth-visitor-text">游客会话初始化中…</span>
+              <button id="refreshSessionBtn" type="button" class="btn-link" data-i18n="auth.visitorRefresh">刷新游客指纹</button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <script src="/vendor/dash.all.min.js"></script>
+  <script type="module" src="/app.js?v=65"></script>
+</body>
+</html>
