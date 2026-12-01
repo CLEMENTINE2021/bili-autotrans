@@ -410,8 +410,8 @@ export default {
   'models.installAll': 'Install all missing models ({count}, about {size})',
   'models.installingAll': 'Installing all models one by one, {count} left',
   'models.allInstalled': 'All models are installed.',
-  'header.searchTranslate': 'Translate to Chinese',
-  'header.searchTranslateTitle': 'Translate what you typed into Chinese, then search: results are more accurate',
-  'header.searchTranslating': 'Translating…',
+  'header.searchTranslate': 'Trans',
+  'header.searchTranslateTitle': 'Translate to Chinese',
+  'header.searchTranslating': '…',
   'header.searchTranslateFailed': 'Translation failed: {error}',
 };
