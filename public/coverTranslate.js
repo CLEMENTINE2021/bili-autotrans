@@ -37,8 +37,8 @@ export function loadCoverSettings(storage = globalThis.localStorage) {
 
 const WIDE_CHAR = /[\u2e80-\u9fff\u3040-\u30ff\uac00-\ud7af\uff00-\uffef]/;
 const TOKEN = /[\u2e80-\u9fff\u3040-\u30ff\uac00-\ud7af\uff00-\uffef]|[^\s\u2e80-\u9fff\u3040-\u30ff\uac00-\ud7af\uff00-\uffef]+/g;
-const LATIN_EM = 0.6; // average advance of bold Latin lettering, in em
-const SPACE_EM = 0.3;
+const LATIN_EM = 0.68; // average advance of the bold sans-serif Latin lettering, in em (Roboto / Noto Sans at weight 700)
+const SPACE_EM = 0.32;
 const LINE_HEIGHT = 1.25;
 
 function tokenWidth(token) {
@@ -163,37 +163,97 @@ export function createCoverTranslator({
     onMissingModel(category);
   }
 
-  async function translateCover(url, lang) {
+  /**
+   * One task per cover and language, in two stages so the page can show progress: `read` resolves when the
+   * lettering has been read (the original text and where it is), `final` when it has been translated.
+   */
+  function coverTask(url, lang) {
     const key = `${lang}\n${url}`;
     const cached = results.get(key);
     if (cached) return cached;
-    const promise = (async () => {
+    const task = { finalDone: false };
+    task.read = (async () => {
       const ocrResult = await ocr.recognize(url, { priority: true });
       const groups = groupLines(ocrResult.lines);
       const wanted = groups.filter((g) => needsResidualTranslation(g.text, lang));
-      if (wanted.length === 0) return { width: ocrResult.width, height: ocrResult.height, blocks: [] };
-      const translated = await translateTexts(
-        wanted.map((g) => g.text),
-        lang
-      );
-      const blocks = [];
-      wanted.forEach((group, i) => {
-        const text = String(translated[i] || '').trim();
-        if (text && text !== group.text) blocks.push({ box: group.box, text, lineCount: group.lineCount });
-      });
-      return { width: ocrResult.width, height: ocrResult.height, blocks };
+      return { width: ocrResult.width, height: ocrResult.height, wanted };
     })();
-    results.set(key, promise);
-    promise.catch(() => {
-      if (results.get(key) === promise) results.delete(key);
+    task.final = task.read.then(async ({ width, height, wanted }) => {
+      const blocks = [];
+      if (wanted.length > 0) {
+        const translated = await translateTexts(
+          wanted.map((g) => g.text),
+          lang
+        );
+        wanted.forEach((group, i) => {
+          const text = String(translated[i] || '').trim();
+          if (text && text !== group.text) blocks.push({ box: group.box, text, lineCount: group.lineCount });
+        });
+      }
+      task.finalDone = true;
+      return { width, height, blocks };
+    });
+    results.set(key, task);
+    task.final.catch(() => {
+      if (results.get(key) === task) results.delete(key);
     });
     if (results.size > MAX_CACHED_RESULTS) results.delete(results.keys().next().value);
-    return promise;
+    return task;
   }
 
+  /** Replaces the cover's layers with `layer`, fading the old ones out when there were any. */
+  function swapLayers(el, layer) {
+    const old = [...el.querySelectorAll(':scope > .cover-tr')];
+    if (layer && old.length > 0) {
+      layer.classList.add('cover-tr-enter');
+      el.appendChild(layer);
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          layer.classList.remove('cover-tr-enter');
+          for (const o of old) o.classList.add('cover-tr-leave');
+          setTimeout(() => old.forEach((o) => o.remove()), 450);
+        })
+      );
+      return;
+    }
+    if (layer) el.appendChild(layer);
+    for (const o of old) {
+      o.classList.add('cover-tr-leave');
+      setTimeout(() => o.remove(), 450);
+    }
+  }
+
+  /** Step 1 of the show: the lettering as read, drawn in dashed boxes at the places it was found. */
+  function renderDraft(el, read) {
+    if (read.wanted.length === 0) return;
+    const layer = document.createElement('div');
+    layer.className = 'cover-tr cover-tr-draft';
+    layer.setAttribute('aria-hidden', 'true');
+    for (const group of read.wanted) {
+      const w = group.box.x1 - group.box.x0;
+      const h = group.box.y1 - group.box.y0;
+      const tokens = String(group.text).match(TOKEN) || [];
+      const em = tokens.reduce((sum, token) => sum + tokenWidth(token) + (WIDE_CHAR.test(token[0]) ? 0 : SPACE_EM), 0);
+      const fontSize = Math.max(4, Math.min((h / Math.max(1, group.lineCount)) * 0.85, w / Math.max(1, (em / group.lineCount) * 1.05)));
+      const node = document.createElement('div');
+      node.className = 'cover-tr-draft-block';
+      node.textContent = group.text;
+      node.style.left = `${(group.box.x0 / read.width) * 100}%`;
+      node.style.top = `${(group.box.y0 / read.height) * 100}%`;
+      node.style.width = `${(w / read.width) * 100}%`;
+      node.style.height = `${(h / read.height) * 100}%`;
+      node.style.fontSize = `${(fontSize / read.width) * 100}cqw`;
+      layer.appendChild(node);
+    }
+    swapLayers(el, layer);
+  }
+
+  /** Step 2: the translations, laid out where the lettering was; they fade in over the boxes from step 1. */
   function renderOverlay(el, result) {
-    el.querySelector(':scope > .cover-tr')?.remove();
-    if (result.blocks.length === 0) return;
+    if (result.blocks.length === 0) {
+      swapLayers(el, null);
+      return;
+    }
     const layer = document.createElement('div');
     layer.className = 'cover-tr';
     layer.setAttribute('aria-hidden', 'true');
@@ -213,7 +273,7 @@ export function createCoverTranslator({
       node.style.fontSize = `${(spot.fontSize / result.width) * 100}cqw`;
       layer.appendChild(node);
     }
-    el.appendChild(layer);
+    swapLayers(el, layer);
   }
 
   async function run(el) {
@@ -222,13 +282,19 @@ export function createCoverTranslator({
     entry.state = 'working';
     el.classList.add('cover-working');
     try {
-      const result = await translateCover(entry.url, getTargetLang());
+      const task = coverTask(entry.url, getTargetLang());
+      const read = await task.read;
+      if (attached.get(el) !== entry) return;
+      // Already translated (another card showed this cover): no need to show the steps.
+      if (!task.finalDone) renderDraft(el, read);
+      const result = await task.final;
       if (attached.get(el) !== entry) return;
       entry.state = result.blocks.length > 0 ? 'done' : 'none';
       renderOverlay(el, result);
     } catch (err) {
       if (attached.get(el) !== entry) return;
       entry.state = 'idle';
+      swapLayers(el, null);
       if (err?.code === 'MODEL_NOT_INSTALLED') {
         // The OCR model and the translation model both report this code; the category says which.
         reportMissing(err.category || 'ocr');

@@ -171,18 +171,51 @@ test('normalizeCoverSettings falls back to "hover" for anything unknown and drop
   assert.deepEqual(normalizeCoverSettings({ mode: 'x' }), { mode: 'hover' });
 });
 
-function fakeElement() {
-  const listeners = new Map();
-  return {
-    classList: { add() {}, remove() {} },
-    addEventListener: (type, fn) => listeners.set(type, fn),
-    removeEventListener: (type) => listeners.delete(type),
-    querySelector: () => null,
-    appendChild() {},
-    fire(type) {
-      listeners.get(type)?.({ currentTarget: this });
+const createdLayers = [];
+
+function fakeNode(tag) {
+  const node = {
+    tag,
+    className: '',
+    style: {},
+    children: [],
+    classes: new Set(),
+    classList: { add: (c) => node.classes.add(c), remove: (c) => node.classes.delete(c) },
+    setAttribute() {},
+    appendChild(child) {
+      node.children.push(child);
+      return child;
+    },
+    remove() {
+      node.removed = true;
     },
   };
+  return node;
+}
+
+globalThis.document = {
+  createElement: (tag) => {
+    const node = fakeNode(tag);
+    createdLayers.push(node);
+    return node;
+  },
+};
+globalThis.requestAnimationFrame = (fn) => fn();
+
+function fakeElement() {
+  const listeners = new Map();
+  const el = {
+    ...fakeNode('div'),
+    clientWidth: 245,
+    addEventListener: (type, fn) => listeners.set(type, fn),
+    removeEventListener: (type) => listeners.delete(type),
+    querySelectorAll: () => el.children.filter((c) => !c.removed),
+    querySelector: () => null,
+    fire(type) {
+      listeners.get(type)?.({ currentTarget: el });
+    },
+  };
+  return el;
 }
 
 test('cover translator reads a cover once, reports a missing model once, and skips Chinese', async () => {
@@ -224,6 +257,12 @@ test('cover translator reads a cover once, reports a missing model once, and ski
   await timers.pop()();
   assert.deepEqual(recognized, ['https://i0.hdslb.com/bfs/archive/a.jpg']);
   assert.deepEqual(translated, ['你好世界']);
+  // First the lettering as read (dashed boxes holding the original text), then the translation over it.
+  const draft = createdLayers.find((n) => n.className === 'cover-tr cover-tr-draft');
+  assert.ok(draft, 'the original text is shown first');
+  assert.equal(draft.children[0].textContent, '你好世界');
+  assert.equal(a.children.filter((c) => c.className === 'cover-tr').length, 1, 'the translation layer follows');
+  assert.ok(draft.classes.has('cover-tr-leave'), 'the original-text layer fades out');
 
   // Same cover on another card: the stored result is reused.
   const a2 = fakeElement();

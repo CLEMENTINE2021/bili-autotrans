@@ -1268,7 +1268,32 @@ button.system-notice:hover {
   z-index: 1;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.15s ease;
+  transition: opacity 0.35s ease;
+}
+
+/* A new layer starts invisible and fades in; the layer it replaces fades out. */
+.cover-tr-enter,
+.cover-tr-leave {
+  opacity: 0 !important;
+}
+
+/* Step 1 of the translation: the lettering as read, in dashed boxes where it was found. */
+.cover-tr-draft-block {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1.5px dashed rgba(255, 255, 255, 0.9);
+  border-radius: 2px;
+  background: rgba(8, 8, 8, 0.55);
+  color: #fff;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  word-break: break-all;
+  text-shadow: 0 0 0.15em rgba(0, 0, 0, 0.9);
 }
 
 body[data-cover-mode='off'] .cover-tr {
