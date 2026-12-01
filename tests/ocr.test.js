@@ -10,6 +10,8 @@ import {
   ctcDecode,
   dbPostprocess,
   groupLines,
+  layoutBoxFromQuad,
+  minAreaRect,
   parseDictText,
   planDetResize,
   planRecWidth,
@@ -50,6 +52,52 @@ test('dbPostprocess finds text blocks, drops weak and tiny ones, and grows boxes
   assert.equal(boxes.length, 1);
   assert.ok(boxes[0].x0 < 10 && boxes[0].x1 > 30, 'box is wider than the core');
   assert.ok(boxes[0].score > 0.85);
+});
+
+function slantedLine(width, height, { cx, cy, length, thickness, degrees }) {
+  const prob = new Float32Array(width * height);
+  const a = (degrees * Math.PI) / 180;
+  const ux = Math.cos(a);
+  const uy = Math.sin(a);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const along = (x - cx) * ux + (y - cy) * uy;
+      const across = -(x - cx) * uy + (y - cy) * ux;
+      if (Math.abs(along) <= length / 2 && Math.abs(across) <= thickness / 2) prob[y * width + x] = 0.95;
+    }
+  }
+  return prob;
+}
+
+test('minAreaRect hugs a rotated bar instead of its bounding square', () => {
+  const rect = minAreaRect([[0, 0], [10, 10], [8, 12], [-2, 2]]);
+  assert.ok(Math.abs(rect.area - 40) < 1, `area ${rect.area}`);
+  assert.ok(rect.area < 12 * 12 * 0.6, 'much smaller than the axis-aligned box');
+});
+
+test('dbPostprocess keeps a slanted line as one tight rotated box', () => {
+  const prob = slantedLine(160, 120, { cx: 80, cy: 60, length: 100, thickness: 8, degrees: 30 });
+  const boxes = dbPostprocess(prob, 160, 120);
+  assert.equal(boxes.length, 1, 'a slanted line used to score too low inside its bounding box and vanish');
+  const layout = layoutBoxFromQuad(boxes[0].quad);
+  const w = layout.x1 - layout.x0;
+  const h = layout.y1 - layout.y0;
+  assert.ok(w > 95 && w < 125, `the line is about 100 long, got ${w}`);
+  assert.ok(h < 30, `and only a few pixels tall once straightened, got ${h}`);
+  const [q0, q1] = boxes[0].quad;
+  const angle = (Math.atan2(q1[1] - q0[1], q1[0] - q0[0]) * 180) / Math.PI;
+  assert.ok(Math.abs(angle - 30) < 4, `text direction ${angle}`);
+});
+
+test('dbPostprocess reads a steep line top to bottom and upright text left to right', () => {
+  const steep = dbPostprocess(slantedLine(100, 160, { cx: 50, cy: 80, length: 110, thickness: 8, degrees: 90 }), 100, 160);
+  assert.equal(steep.length, 1);
+  const [s0, s1] = steep[0].quad;
+  assert.ok(s1[1] - s0[1] > 100 && Math.abs(s1[0] - s0[0]) < 3, 'runs downwards');
+  const flat = dbPostprocess(slantedLine(160, 100, { cx: 80, cy: 50, length: 110, thickness: 8, degrees: 0 }), 160, 100);
+  const [f0, f1, , f3] = flat[0].quad;
+  assert.ok(f1[0] - f0[0] > 100 && Math.abs(f1[1] - f0[1]) < 3, 'runs rightwards');
+  assert.ok(f3[1] > f0[1], 'the second edge points down');
 });
 
 test('dbPostprocess returns boxes in reading order', () => {

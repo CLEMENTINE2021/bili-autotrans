@@ -40,10 +40,115 @@ export function toDetTensor(rgba, width, height) {
   return out;
 }
 
+/** Convex hull (Andrew's monotone chain) of [x, y] points. */
+function convexHull(points) {
+  const pts = [...points].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  if (pts.length <= 2) return pts;
+  const cross = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+  const lower = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  const upper = [];
+  for (let i = pts.length - 1; i >= 0; i -= 1) {
+    const p = pts[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  lower.pop();
+  upper.pop();
+  return lower.concat(upper);
+}
+
+/** Smallest rotated rectangle around the points: a centre, two perpendicular unit axes and the lengths along them. */
+export function minAreaRect(points) {
+  const hull = convexHull(points);
+  let best = null;
+  for (let i = 0; i < hull.length; i += 1) {
+    const p = hull[i];
+    const q = hull[(i + 1) % hull.length];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len === 0) continue;
+    const u = [(q[0] - p[0]) / len, (q[1] - p[1]) / len];
+    const v = [-u[1], u[0]];
+    let minU = Infinity;
+    let maxU = -Infinity;
+    let minV = Infinity;
+    let maxV = -Infinity;
+    for (const h of hull) {
+      const pu = h[0] * u[0] + h[1] * u[1];
+      const pv = h[0] * v[0] + h[1] * v[1];
+      if (pu < minU) minU = pu;
+      if (pu > maxU) maxU = pu;
+      if (pv < minV) minV = pv;
+      if (pv > maxV) maxV = pv;
+    }
+    const area = (maxU - minU) * (maxV - minV);
+    if (!best || area < best.area) {
+      const cu = (minU + maxU) / 2;
+      const cv = (minV + maxV) / 2;
+      best = {
+        area,
+        cx: u[0] * cu + v[0] * cv,
+        cy: u[1] * cu + v[1] * cv,
+        u,
+        v,
+        lu: maxU - minU,
+        lv: maxV - minV,
+      };
+    }
+  }
+  return best;
+}
+
 /**
- * Turns the detector's probability map into text boxes.
+ * Four corners (top-left, top-right, bottom-right, bottom-left, in the direction the text reads) of a rotated
+ * rectangle. Text is read along the longer side; a roughly square one reads along whichever side is closer to
+ * horizontal. Steep text reads top to bottom, which the recognizer gets as a quarter turn.
+ */
+export function textQuad(rect, grow = 0) {
+  const { u, v } = rect;
+  const lu = rect.lu + 2 * grow;
+  const lv = rect.lv + 2 * grow;
+  const elongated = Math.max(lu, lv) / Math.max(1e-6, Math.min(lu, lv)) >= 1.5;
+  const useU = elongated ? lu >= lv : Math.abs(u[1]) <= Math.abs(v[1]);
+  let d = useU ? [u[0], u[1]] : [v[0], v[1]];
+  const ld = useU ? lu : lv;
+  const lp = useU ? lv : lu;
+  const steep = Math.abs(d[1]) > Math.abs(d[0]);
+  if (steep ? d[1] < 0 : d[0] < 0) d = [-d[0], -d[1]];
+  const e = [-d[1], d[0]];
+  const ox = rect.cx - (d[0] * ld) / 2 - (e[0] * lp) / 2;
+  const oy = rect.cy - (d[1] * ld) / 2 - (e[1] * lp) / 2;
+  return [
+    [ox, oy],
+    [ox + d[0] * ld, oy + d[1] * ld],
+    [ox + d[0] * ld + e[0] * lp, oy + d[1] * ld + e[1] * lp],
+    [ox + e[0] * lp, oy + e[1] * lp],
+  ];
+}
+
+/** An upright rectangle for laying text over a (possibly tilted) quad: same centre and the same two lengths. */
+export function layoutBoxFromQuad(quad) {
+  const [q0, q1, , q3] = quad;
+  const ld = Math.hypot(q1[0] - q0[0], q1[1] - q0[1]);
+  const lp = Math.hypot(q3[0] - q0[0], q3[1] - q0[1]);
+  const steep = Math.abs(q1[1] - q0[1]) > Math.abs(q1[0] - q0[0]);
+  const w = steep ? lp : ld;
+  const h = steep ? ld : lp;
+  const cx = (quad[0][0] + quad[1][0] + quad[2][0] + quad[3][0]) / 4;
+  const cy = (quad[0][1] + quad[1][1] + quad[2][1] + quad[3][1]) / 4;
+  return { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 };
+}
+
+/**
+ * Turns the detector's probability map into text boxes. Each connected component becomes its smallest rotated
+ * rectangle (so a slanted line is one tight box, not a big square full of background), scored by the mean
+ * probability inside that rectangle and then grown by the "unclip" distance.
  * @param {Float32Array|number[]} prob w*h probabilities
- * @returns {{x0:number,y0:number,x1:number,y1:number,score:number}[]} boxes in map pixels, reading order
+ * @returns {{x0:number,y0:number,x1:number,y1:number,score:number,quad:number[][]}[]} boxes in map pixels,
+ *   reading order; x0..y1 bound the quad
  */
 export function dbPostprocess(prob, width, height, {
   thresh = 0.3,
@@ -55,6 +160,8 @@ export function dbPostprocess(prob, width, height, {
   const size = width * height;
   const seen = new Uint8Array(size);
   const stack = new Int32Array(size);
+  const rowMin = new Int32Array(height).fill(width);
+  const rowMax = new Int32Array(height).fill(-1);
   const boxes = [];
 
   for (let start = 0; start < size; start += 1) {
@@ -74,6 +181,8 @@ export function dbPostprocess(prob, width, height, {
       if (x > x1) x1 = x;
       if (y < y0) y0 = y;
       if (y > y1) y1 = y;
+      if (x < rowMin[y]) rowMin[y] = x;
+      if (x > rowMax[y]) rowMax[y] = x;
       for (let dy = -1; dy <= 1; dy += 1) {
         const ny = y + dy;
         if (ny < 0 || ny >= height) continue;
@@ -89,24 +198,46 @@ export function dbPostprocess(prob, width, height, {
     }
     const w = x1 - x0 + 1;
     const h = y1 - y0 + 1;
-    if (Math.min(w, h) < minSize) continue;
+    // Corner points of the component's pixels: enough to find the smallest rectangle around it.
+    const points = [];
+    for (let y = y0; y <= y1; y += 1) {
+      if (rowMax[y] >= 0) points.push([rowMin[y], y], [rowMax[y] + 1, y], [rowMin[y], y + 1], [rowMax[y] + 1, y + 1]);
+      rowMin[y] = width;
+      rowMax[y] = -1;
+    }
+    let rect = minAreaRect(points);
+    // Nearly upright: keep it exactly upright instead of a rectangle tilted by a pixel's jitter.
+    if (!rect || rect.area >= w * h * 0.97) {
+      rect = { cx: x0 + w / 2, cy: y0 + h / 2, u: [1, 0], v: [0, 1], lu: w, lv: h, area: w * h };
+    }
+    if (Math.min(rect.lu, rect.lv) < minSize) continue;
 
-    // Score = mean probability over the component's bounding box, like the reference implementation.
+    // Score = mean probability over the pixels inside the rectangle.
     let sum = 0;
+    let count = 0;
     for (let y = y0; y <= y1; y += 1) {
       const row = y * width;
-      for (let x = x0; x <= x1; x += 1) sum += prob[row + x];
+      for (let x = x0; x <= x1; x += 1) {
+        const dx = x + 0.5 - rect.cx;
+        const dy = y + 0.5 - rect.cy;
+        if (Math.abs(dx * rect.u[0] + dy * rect.u[1]) <= rect.lu / 2 && Math.abs(dx * rect.v[0] + dy * rect.v[1]) <= rect.lv / 2) {
+          sum += prob[row + x];
+          count += 1;
+        }
+      }
     }
-    const score = sum / (w * h);
+    const score = count > 0 ? sum / count : 0;
     if (score < boxThresh) continue;
 
-    const dist = (w * h * unclipRatio) / (2 * (w + h));
+    const dist = (rect.lu * rect.lv * unclipRatio) / (2 * (rect.lu + rect.lv));
+    const quad = textQuad(rect, dist).map(([x, y]) => [Math.max(0, Math.min(width, x)), Math.max(0, Math.min(height, y))]);
     boxes.push({
-      x0: Math.max(0, x0 - dist),
-      y0: Math.max(0, y0 - dist),
-      x1: Math.min(width, x1 + 1 + dist),
-      y1: Math.min(height, y1 + 1 + dist),
+      x0: Math.min(...quad.map((q) => q[0])),
+      y0: Math.min(...quad.map((q) => q[1])),
+      x1: Math.max(...quad.map((q) => q[0])),
+      y1: Math.max(...quad.map((q) => q[1])),
       score,
+      quad,
     });
     if (boxes.length >= maxCandidates) break;
   }
@@ -141,6 +272,7 @@ export function scaleBoxes(boxes, from, to) {
     x1: Math.max(0, Math.min(to.width, b.x1 * sx)),
     y1: Math.max(0, Math.min(to.height, b.y1 * sy)),
     score: b.score,
+    quad: b.quad?.map(([x, y]) => [Math.max(0, Math.min(to.width, x * sx)), Math.max(0, Math.min(to.height, y * sy))]),
   }));
 }
 
@@ -149,11 +281,6 @@ export function planRecWidth(cropWidth, cropHeight) {
   const ratio = cropWidth / Math.max(1, cropHeight);
   const scaled = Math.ceil(REC_HEIGHT * ratio);
   return Math.max(REC_MIN_WIDTH, Math.min(REC_MAX_WIDTH, scaled));
-}
-
-/** Tall, narrow crops are vertical text: they are turned a quarter turn before recognition. */
-export function isVerticalCrop(cropWidth, cropHeight) {
-  return cropHeight / Math.max(1, cropWidth) >= 1.5;
 }
 
 /**

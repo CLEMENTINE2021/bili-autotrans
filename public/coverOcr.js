@@ -8,7 +8,7 @@
 const MAX_CACHED = 300;
 
 export function createCoverOcr({
-  workerUrl = '/ocrWorker.js?v=1',
+  workerUrl = '/ocrWorker.js?v=2',
   ortUrl = '/vendor/ort/ort.wasm.bundle.min.mjs',
   wasmPath = '/vendor/ort/',
   files = { det: '/api/ocr/files/det.onnx', rec: '/api/ocr/files/rec.onnx', dict: '/api/ocr/files/dict.txt' },

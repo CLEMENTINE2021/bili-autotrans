@@ -19,13 +19,13 @@ import { createSystemNotices } from './systemNotices.js?v=1';
 import { createSubtitleController } from './subtitleUi.js?v=36';
 import { createFeedTabsUi } from './feedTabsUi.js?v=1';
 import { filterItems } from './feedTabs.js?v=1';
-import { createCoverOcr } from './coverOcr.js?v=1';
+import { createCoverOcr } from './coverOcr.js?v=2';
 import {
   COVER_SETTINGS_KEY,
   createCoverTranslator,
   createVisibilityObserver,
   loadCoverSettings,
-} from './coverTranslate.js?v=9';
+} from './coverTranslate.js?v=10';
 
 const PREFS_KEY = 'pipepipe_bili_danmaku_v1';
 const CODEC_RANK = { avc: 3, av1: 2, vp9: 2, hevc: 1 };

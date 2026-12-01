@@ -11,7 +11,7 @@
  * Neither runs unless the matching model is installed; the first time one is missing, `onMissingModel` is
  * called once so the page can point the user at the model manager.
  */
-import { groupLines } from './ocrCore.js?v=1';
+import { groupLines } from './ocrCore.js?v=2';
 import { needsResidualTranslation } from './langDetect.js?v=5';
 
 export const COVER_SETTINGS_KEY = 'biliAutoTrans.coverTranslate';

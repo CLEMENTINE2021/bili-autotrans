@@ -10,14 +10,14 @@ import {
   REC_HEIGHT,
   ctcDecode,
   dbPostprocess,
-  isVerticalCrop,
+  layoutBoxFromQuad,
   parseDictText,
   planDetResize,
   planRecWidth,
   scaleBoxes,
   toDetTensor,
   toRecTensor,
-} from './ocrCore.js?v=1';
+} from './ocrCore.js?v=2';
 
 const MAX_BOXES = 40;
 const MIN_TEXT_SCORE = 0.5;
@@ -84,37 +84,30 @@ async function detect(bitmap) {
   return scaleBoxes(boxes, plan, { width: bitmap.width, height: bitmap.height });
 }
 
-/** Crops a box out of the cover, turns vertical text upright, and scales it to the recognizer's height. */
+/**
+ * Cuts a text box out of the cover as an upright strip of the recognizer's height. The box is a quad
+ * (possibly tilted); an affine transform maps it onto the strip, so slanted and vertical text arrive upright.
+ */
 function cropForRecognition(bitmap, box) {
-  const sx = Math.max(0, Math.floor(box.x0));
-  const sy = Math.max(0, Math.floor(box.y0));
-  const sw = Math.max(1, Math.min(bitmap.width - sx, Math.ceil(box.x1 - box.x0)));
-  const sh = Math.max(1, Math.min(bitmap.height - sy, Math.ceil(box.y1 - box.y0)));
-
-  let source = bitmap;
-  let srcX = sx;
-  let srcY = sy;
-  let srcW = sw;
-  let srcH = sh;
-  if (isVerticalCrop(sw, sh)) {
-    const turned = new OffscreenCanvas(sh, sw);
-    const tctx = turned.getContext('2d');
-    tctx.translate(0, sw);
-    tctx.rotate(-Math.PI / 2);
-    tctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, sw, sh);
-    source = turned;
-    srcX = 0;
-    srcY = 0;
-    srcW = sh;
-    srcH = sw;
-  }
-
+  const [q0, q1, , q3] = box.quad;
+  const e1 = [q1[0] - q0[0], q1[1] - q0[1]];
+  const e2 = [q3[0] - q0[0], q3[1] - q0[1]];
+  const srcW = Math.max(1, Math.hypot(e1[0], e1[1]));
+  const srcH = Math.max(1, Math.hypot(e2[0], e2[1]));
   const width = planRecWidth(srcW, srcH);
   const contentWidth = Math.min(width, Math.max(1, Math.ceil((REC_HEIGHT * srcW) / srcH)));
   const canvas = new OffscreenCanvas(width, REC_HEIGHT);
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(source, srcX, srcY, srcW, srcH, 0, 0, contentWidth, REC_HEIGHT);
+  // source point = q0 + s * e1 + t * e2 for s, t in [0, 1]; strip point = (s * contentWidth, t * REC_HEIGHT)
+  const det = e1[0] * e2[1] - e1[1] * e2[0] || 1e-6;
+  const a = (contentWidth * e2[1]) / det;
+  const c = (-contentWidth * e2[0]) / det;
+  const b = (-REC_HEIGHT * e1[1]) / det;
+  const d = (REC_HEIGHT * e1[0]) / det;
+  ctx.setTransform(a, b, c, d, -(a * q0[0] + c * q0[1]), -(b * q0[0] + d * q0[1]));
+  ctx.drawImage(bitmap, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   const { data } = ctx.getImageData(0, 0, width, REC_HEIGHT);
   return { tensor: toRecTensor(data, width, REC_HEIGHT, contentWidth), width };
 }
@@ -143,7 +136,8 @@ async function recognize({ url }) {
     const lines = [];
     for (const box of boxes) {
       const { text, score } = await recognizeBox(bitmap, box);
-      if (text.trim() && score >= MIN_TEXT_SCORE) lines.push({ text, score, box });
+      // The page lays text out over an upright box with the same centre and size as the (maybe tilted) line.
+      if (text.trim() && score >= MIN_TEXT_SCORE) lines.push({ text, score, box: layoutBoxFromQuad(box.quad) });
     }
     return { width: bitmap.width, height: bitmap.height, lines };
   } finally {
