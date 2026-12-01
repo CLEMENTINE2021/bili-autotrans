@@ -16,7 +16,7 @@ import {
   TARGET_LANGUAGES,
 } from './langDetect.js?v=5';
 import { createModelsController } from './modelsUi.js?v=2';
-import { createSubtitleController } from './subtitleUi.js?v=33';
+import { createSubtitleController } from './subtitleUi.js?v=34';
 
 const HISTORY_KEY = 'pipepipe_bili_history_v1';
 const PREFS_KEY = 'pipepipe_bili_danmaku_v1';

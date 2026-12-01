@@ -372,7 +372,7 @@ export default {
   'models.actionFailed': 'ดำเนินการไม่สำเร็จ',
   'models.translateMissingPill': 'ยังไม่ได้ติดตั้งโมเดลแปลภาษา · ติดตั้ง',
   'subtitle.asrModelMissing': 'ติดตั้งโมเดลรู้จำเสียงพูดก่อน',
-  'subtitle.asrLoginHint': 'ยังไม่ได้เข้าสู่ระบบ จึงใช้การรู้จำเสียงในเครื่อง เข้าสู่ระบบเพื่อรับคำบรรยายต้นฉบับ แม่นยำขึ้นและประหยัดทรัพยากร',
+  'subtitle.asrLoginHint': 'ยังไม่ได้เข้าสู่ระบบ จึงใช้การรู้จำในเครื่อง แนะนำให้เข้าสู่ระบบที่มุมขวาบนเพื่อรับคำบรรยายต้นฉบับ',
   'subtitle.systemNoticeTag': 'ระบบ',
   'subtitle.asrInstallModel': 'ติดตั้งโมเดล',
 };

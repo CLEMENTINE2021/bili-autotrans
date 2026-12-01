@@ -372,7 +372,7 @@ export default {
   'models.actionFailed': 'Operacja nie powiodła się',
   'models.translateMissingPill': 'Brak modelu tłumaczenia · Zainstaluj',
   'subtitle.asrModelMissing': 'Najpierw zainstaluj model rozpoznawania mowy',
-  'subtitle.asrLoginHint': 'Nie jesteś zalogowany, używane jest lokalne rozpoznawanie mowy. Zaloguj się, aby pobierać napisy natywne: dokładniejsze i mniej obciążające komputer.',
+  'subtitle.asrLoginHint': 'Nie jesteś zalogowany, używane jest lokalne rozpoznawanie. Zaloguj się w prawym górnym rogu, aby uzyskać napisy natywne.',
   'subtitle.systemNoticeTag': 'System',
   'subtitle.asrInstallModel': 'Zainstaluj model',
 };

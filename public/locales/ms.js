@@ -372,7 +372,7 @@ export default {
   'models.actionFailed': 'Tindakan gagal',
   'models.translateMissingPill': 'Model terjemahan belum dipasang · Pasang',
   'subtitle.asrModelMissing': 'Pasang model pengecaman pertuturan dahulu',
-  'subtitle.asrLoginHint': 'Belum log masuk, menggunakan pengecaman suara tempatan. Log masuk untuk mendapatkan sari kata asal: lebih tepat dan jimat sumber.',
+  'subtitle.asrLoginHint': 'Belum log masuk, menggunakan pengecaman tempatan. Log masuk di bahagian atas kanan untuk mendapatkan sari kata asal.',
   'subtitle.systemNoticeTag': 'Sistem',
   'subtitle.asrInstallModel': 'Pasang model',
 };

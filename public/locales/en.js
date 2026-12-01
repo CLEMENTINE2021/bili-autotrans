@@ -372,7 +372,7 @@ export default {
   'models.actionFailed': 'Action failed',
   'models.translateMissingPill': 'Translation model not installed · Install',
   'subtitle.asrModelMissing': 'Install the speech recognition model first',
-  'subtitle.asrLoginHint': 'Not signed in, using local speech recognition. Sign in to get native subtitles for better accuracy and lower resource use.',
+  'subtitle.asrLoginHint': 'Not signed in, using local recognition. Sign in at the top right to get native subtitles.',
   'subtitle.systemNoticeTag': 'System',
   'subtitle.asrInstallModel': 'Install model',
 };

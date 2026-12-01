@@ -50,7 +50,7 @@ export function createSubtitleController({
   let systemNoticeTimer = null;
 
   /** Shows a short notice from the app (not from the video) above the subtitle cues. */
-  function showSystemNotice(text, durationMs = 3000) {
+  function showSystemNotice(text, durationMs = 10000) {
     const box = elements.subtitleSystemNotice;
     if (!box) return;
     if (elements.subtitleSystemNoticeText) elements.subtitleSystemNoticeText.textContent = text;

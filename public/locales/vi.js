@@ -372,7 +372,7 @@ export default {
   'models.actionFailed': 'Thao tác thất bại',
   'models.translateMissingPill': 'Chưa cài mô hình dịch · Cài đặt',
   'subtitle.asrModelMissing': 'Hãy cài mô hình nhận dạng giọng nói trước',
-  'subtitle.asrLoginHint': 'Chưa đăng nhập, đang dùng nhận dạng giọng nói cục bộ. Đăng nhập để lấy phụ đề gốc: chính xác hơn và tốn ít tài nguyên hơn.',
+  'subtitle.asrLoginHint': 'Chưa đăng nhập, đang dùng nhận dạng cục bộ. Hãy đăng nhập ở góc trên bên phải để lấy phụ đề gốc.',
   'subtitle.systemNoticeTag': 'Hệ thống',
   'subtitle.asrInstallModel': 'Cài mô hình',
 };

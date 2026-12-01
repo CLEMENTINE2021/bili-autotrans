@@ -372,7 +372,7 @@ export default {
   'models.actionFailed': 'Hindi natuloy ang aksyon',
   'models.translateMissingPill': 'Walang naka-install na translation model · I-install',
   'subtitle.asrModelMissing': 'I-install muna ang speech recognition model',
-  'subtitle.asrLoginHint': 'Hindi naka-sign in, gumagamit ng lokal na speech recognition. Mag-sign in para makakuha ng native na subtitle: mas tumpak at mas tipid sa resources.',
+  'subtitle.asrLoginHint': 'Hindi naka-sign in, gumagamit ng lokal na recognition. Mag-sign in sa kanang itaas para makakuha ng native na subtitle.',
   'subtitle.systemNoticeTag': 'Sistema',
   'subtitle.asrInstallModel': 'I-install ang model',
 };

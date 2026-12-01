@@ -2489,7 +2489,7 @@ test('createSubtitleController keeps translation node and wires inactive when in
     assert.equal(fetchPlan.asrStartCalls, 1);
     assert.equal(elements.lmtSourcePinText.textContent, '未识别到语音');
     assert.equal(elements.subtitleSystemNotice.classList.contains('hidden'), false, 'system notice shown while signed out');
-    assert.match(elements.subtitleSystemNoticeText.textContent, /本地语音识别/);
+    assert.match(elements.subtitleSystemNoticeText.textContent, /本地识别.*右上角登录/);
     await controller.loadSubtitles('sess-2', { refresh: true });
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(fetchPlan.asrStartCalls, 1, 'does not restart ASR for the same video');

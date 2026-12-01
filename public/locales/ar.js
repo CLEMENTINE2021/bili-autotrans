@@ -372,7 +372,7 @@ export default {
   'models.actionFailed': 'فشلت العملية',
   'models.translateMissingPill': 'نموذج الترجمة غير مثبّت · تثبيت',
   'subtitle.asrModelMissing': 'ثبّت نموذج التعرّف على الكلام أولًا',
-  'subtitle.asrLoginHint': 'لم تسجّل الدخول، لذا يُستخدم التعرّف المحلي على الكلام. سجّل الدخول للحصول على الترجمات الأصلية: دقة أعلى واستهلاك أقل للموارد.',
+  'subtitle.asrLoginHint': 'لم تسجّل الدخول، يُستخدم التعرّف المحلي. سجّل الدخول من أعلى الصفحة للحصول على الترجمات الأصلية.',
   'subtitle.systemNoticeTag': 'النظام',
   'subtitle.asrInstallModel': 'تثبيت النموذج',
 };

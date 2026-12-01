@@ -372,7 +372,7 @@ export default {
   'models.actionFailed': 'Tindakan gagal',
   'models.translateMissingPill': 'Model terjemahan belum terpasang · Pasang',
   'subtitle.asrModelMissing': 'Pasang model pengenalan suara terlebih dahulu',
-  'subtitle.asrLoginHint': 'Belum masuk, memakai pengenalan suara lokal. Masuk untuk mendapatkan subtitle asli: lebih akurat dan lebih hemat sumber daya.',
+  'subtitle.asrLoginHint': 'Belum masuk, memakai pengenalan lokal. Masuk di kanan atas untuk mendapatkan subtitle asli.',
   'subtitle.systemNoticeTag': 'Sistem',
   'subtitle.asrInstallModel': 'Pasang model',
 };

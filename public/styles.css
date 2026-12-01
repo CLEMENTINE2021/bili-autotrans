@@ -1252,12 +1252,11 @@ summary:focus-visible {
 .subtitle-system-notice {
   display: inline-flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 6px;
   max-width: min(92%, 760px);
-  padding: 4px 10px;
-  border: 1px solid #ff9f1a;
-  border-radius: 6px;
-  background: rgba(20, 12, 0, 0.78);
+  padding: 3px 10px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.6);
   color: #ffa733;
   font-size: 0.85rem;
   line-height: 1.4;
@@ -1266,12 +1265,7 @@ summary:focus-visible {
 
 .subtitle-system-notice-tag {
   flex: none;
-  padding: 0 6px;
-  border-radius: 4px;
-  background: #ff9f1a;
-  color: #1a0f00;
   font-weight: 700;
-  font-size: 0.72rem;
 }
 
 .subtitle-cue-box {
