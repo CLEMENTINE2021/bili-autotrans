@@ -410,4 +410,8 @@ export default {
   'models.installAll': '全部安裝（{count} 個，約 {size}）',
   'models.installingAll': '正在依序安裝全部模型，剩餘 {count} 個',
   'models.allInstalled': '已安裝全部模型。',
+  'header.searchTranslate': '翻譯成中文',
+  'header.searchTranslateTitle': '把輸入的內容翻譯成中文再搜尋，結果更精準',
+  'header.searchTranslating': '翻譯中…',
+  'header.searchTranslateFailed': '翻譯失敗：{error}',
 };

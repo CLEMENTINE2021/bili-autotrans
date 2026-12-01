@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bili AutoTrans</title>
-  <link rel="stylesheet" href="/styles.css?v=71" />
+  <link rel="stylesheet" href="/styles.css?v=72" />
 </head>
 <body>
   <div class="aurora" aria-hidden="true"></div>
@@ -24,6 +24,14 @@
           required
         />
         <button id="searchBtn" type="submit" class="btn btn-primary" data-i18n="header.searchButton">搜索</button>
+        <button
+          id="searchTranslateBtn"
+          type="button"
+          class="btn search-translate-btn"
+          title="把输入的内容翻译成中文再搜索，结果更精准"
+          data-i18n="header.searchTranslate"
+          data-i18n-title="header.searchTranslateTitle"
+        >翻译成中文</button>
       </form>
 
       <div class="header-actions">
@@ -826,6 +834,6 @@
   </div>
 
   <script src="/vendor/dash.all.min.js"></script>
-  <script type="module" src="/app.js?v=86"></script>
+  <script type="module" src="/app.js?v=87"></script>
 </body>
 </html>

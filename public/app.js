@@ -37,6 +37,7 @@ const elements = {
   brandHomeBtn: $('brandHomeBtn'),
   searchForm: $('searchForm'),
   searchInput: $('searchInput'),
+  searchTranslateBtn: $('searchTranslateBtn'),
   searchBtn: $('searchBtn'),
   sessionText: $('sessionText'),
   refreshSessionBtn: $('refreshSessionBtn'),
@@ -1968,6 +1969,42 @@ elements.brandHomeBtn.addEventListener('click', goHome);
 for (const btn of elements.sideTabButtons) {
   btn.addEventListener('click', () => showSideTab(btn.dataset.sideTab));
 }
+
+// Turns what was typed into Chinese so a search matches Bilibili's Chinese titles; the user then presses Search.
+let searchTranslating = false;
+elements.searchTranslateBtn.addEventListener('click', async () => {
+  const text = elements.searchInput.value.trim();
+  if (!text || searchTranslating || isVideoInput(text)) return;
+  searchTranslating = true;
+  elements.searchTranslateBtn.disabled = true;
+  elements.searchTranslateBtn.textContent = t('header.searchTranslating');
+  try {
+    const [translated] = await translateCoverTexts([text], 'zh');
+    const out = String(translated || '').trim();
+    // Typing while it worked wins over the late result.
+    if (out && elements.searchInput.value.trim() === text) elements.searchInput.value = out;
+  } catch (err) {
+    if (err?.code === 'MODEL_NOT_INSTALLED') {
+      systemNotices.show({
+        id: 'search-translate-model',
+        level: 'warn',
+        text: t('models.translateMissingPill'),
+        onClick: () => modelsUi.openModal('translate'),
+      });
+    } else {
+      systemNotices.show({
+        id: 'search-translate-failed',
+        level: 'warn',
+        text: t('header.searchTranslateFailed', { error: err?.message || '' }),
+      });
+    }
+  } finally {
+    searchTranslating = false;
+    elements.searchTranslateBtn.disabled = false;
+    elements.searchTranslateBtn.textContent = t('header.searchTranslate');
+    elements.searchInput.focus();
+  }
+});
 
 elements.searchForm.addEventListener('submit', (e) => {
   e.preventDefault();

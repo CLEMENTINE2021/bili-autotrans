@@ -211,6 +211,18 @@ summary:focus-visible {
   border-left: 1px solid var(--border-card);
 }
 
+.search-bar .search-translate-btn {
+  flex: none;
+  background: transparent;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.search-bar .search-translate-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
 .header-actions {
   flex-shrink: 0;
   display: flex;
