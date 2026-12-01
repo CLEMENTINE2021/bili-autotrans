@@ -85,6 +85,7 @@ import {
 import {
   buildIndexTranslateMessages,
   cleanTranslation,
+  isRunawayTranslation,
   createManagedLlamaRunner,
   createNodeLlamaRunner,
   createOpenAiRunner,
@@ -493,6 +494,23 @@ test('HTTP server serves static assets, dashjs bundle, status, and rejects unkno
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('isRunawayTranslation flags an answer written instead of a translation', () => {
+  const question = '为什么美国好像不反腐';
+  assert.equal(isRunawayTranslation(question, "Why does it seem like the US doesn't have anti-corruption efforts?"), false);
+  assert.equal(
+    isRunawayTranslation(
+      question,
+      "The question of why the United States doesn't seem to have anti-corruption measures is complex and multifaceted. Here are some key points to consider:"
+    ),
+    true,
+    'far longer than ten characters can need'
+  );
+  assert.equal(isRunawayTranslation('怎么做', 'How to:\n1. Mix\n2. Bake'), true, 'list formatting the source lacked');
+  assert.equal(isRunawayTranslation('第1名', '1. place'), false);
+  assert.equal(isRunawayTranslation('Hello', '你好'), false);
+  assert.equal(isRunawayTranslation('', ''), false);
 });
 
 test('translator deduplicates, protects emojis/URLs, caches, and serves /api/translate', async () => {

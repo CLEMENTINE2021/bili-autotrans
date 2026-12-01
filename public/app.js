@@ -279,7 +279,8 @@ async function translateCoverTexts(texts, targetLang) {
   const res = await fetch('/api/translate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ texts, mode: 'comment', targetLang }),
+    // 'subtitle' keeps a question on a cover or in the search box a question; the 'comment' prompt makes the model answer it.
+    body: JSON.stringify({ texts, mode: 'subtitle', targetLang }),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || !json.ok) {

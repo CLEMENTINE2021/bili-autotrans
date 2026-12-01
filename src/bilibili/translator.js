@@ -44,6 +44,25 @@ export function normalizeTranslationKey(text) {
   return String(text || '').replace(/(哈|啊|哦|呵){4,}/g, '$1$1$1');
 }
 
+const RUNAWAY_CJK_RE = /[\u2e80-\u9fff\u3040-\u30ff\uac00-\ud7af\uff00-\uffef]/g;
+
+/**
+ * True when a "translation" is really an answer: far longer than the source could need, or formatted
+ * like a chat reply (bold, numbered lists, bullets) when the source was not. The small model does this
+ * when the text is a question ("为什么美国好像不反腐" -> an essay on corruption).
+ */
+export function isRunawayTranslation(original, translated) {
+  const orig = String(original || '').trim();
+  const out = String(translated || '').trim();
+  if (!out || out === orig) return false;
+  const cjk = (orig.match(RUNAWAY_CJK_RE) || []).length;
+  const other = orig.replace(/\s/g, '').length - cjk;
+  const limit = cjk * 6 + Math.max(0, other) * 2.5 + 20;
+  if (out.length > limit) return true;
+  const chatty = /\*\*|\n\s*(?:\d+\.|[-*•])\s+\S/;
+  return chatty.test(out) && !chatty.test(orig);
+}
+
 export function cleanTranslation(translated, original = '', { mode } = {}) {
   let out = String(translated || '')
     .replace(/^<think>[\s\S]*?<\/think>\s*/i, '')
@@ -153,6 +172,20 @@ function countCjkChars(text) {
  * Retries or patches isolated untranslated Chinese spans so mixed-language leaks never surface
  * when targeting non-CJK languages.
  */
+/** One more try with the plain subtitle prompt and a tight token budget; keeps the source text if that also runs on. */
+async function retryRunaway({ orig, translator, mode, targetLang, signal }) {
+  const out = await translator([orig], {
+    num_beams: 1,
+    max_new_tokens: Math.min(96, Math.max(24, Math.ceil(orig.length * 2) + 12)),
+    mode: 'subtitle',
+    targetLang,
+    signal,
+  });
+  const item = Array.isArray(out) ? out[0] : out;
+  const retried = cleanTranslation(item?.translation_text || '', orig, { mode });
+  return retried && !isRunawayTranslation(orig, retried) ? retried : orig;
+}
+
 export async function repairChineseLeak({
   cleaned,
   orig,
@@ -1058,6 +1091,9 @@ export function createTranslator({
           const itemOut = Array.isArray(batchOut) ? batchOut[j] : batchOut;
           const orig = sliceObjs[j].text;
           let cleaned = cleanTranslation(itemOut?.translation_text || orig, orig, { mode });
+          if (isRunawayTranslation(orig, cleaned)) {
+            cleaned = await retryRunaway({ orig, translator, mode, targetLang: lang.code, signal });
+          }
           if (translator.supportsLeakRepair && !lang.allowCjkOutput && hasChinese(cleaned)) {
             cleaned = await repairChineseLeak({
               cleaned,
