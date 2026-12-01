@@ -213,6 +213,21 @@ function isSameOriginJsonRequest(req) {
   }
 }
 
+const LOOPBACK_NAMES = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+
+/**
+ * Blocks DNS-rebinding: when the server listens on loopback only, a request must also be addressed to a
+ * loopback name. Otherwise a web page whose domain was re-pointed at 127.0.0.1 would count as "same origin"
+ * and could import browser logins or act with the saved Bilibili account.
+ */
+function isAllowedHostHeader(req, bindHost) {
+  if (!LOOPBACK_NAMES.has(String(bindHost || '').toLowerCase())) return true;
+  const raw = String(req.headers.host || '').toLowerCase();
+  if (!raw) return true;
+  const name = raw.startsWith('[') ? raw.slice(0, raw.indexOf(']') + 1) : raw.replace(/:\d+$/, '');
+  return LOOPBACK_NAMES.has(name);
+}
+
 function resolveRequestOrigin(req, fallbackHost, fallbackPort) {
   const rawHost = req.headers.host;
   if (rawHost && /^[a-zA-Z0-9._:-]+$/.test(rawHost)) {
@@ -416,6 +431,10 @@ export function createAppServer({
   const server = http.createServer(async (req, res) => {
     try {
       await authReady;
+      if (!isAllowedHostHeader(req, host)) {
+        sendJson(res, 421, { ok: false, error: 'Misdirected request' });
+        return;
+      }
       const origin = resolveRequestOrigin(req, host, port);
       const reqUrl = new URL(req.url || '/', origin);
       const pathname = reqUrl.pathname;
@@ -582,7 +601,7 @@ export function createAppServer({
       if (req.method === 'GET' && pathname === '/api/feed') {
         const kind = reqUrl.searchParams.get('kind') || 'recommended';
         const lang = reqUrl.searchParams.get('lang') || '';
-        const feed = await fetchFeed(kind, { lang });
+        const feed = await fetchFeed(kind, { lang, rid: reqUrl.searchParams.get('rid') || 0 });
         sendJson(res, 200, { ok: true, ...feed });
         return;
       }
@@ -592,6 +611,7 @@ export function createAppServer({
           page: reqUrl.searchParams.get('page') || '1',
           order: reqUrl.searchParams.get('order') || 'totalrank',
           duration: reqUrl.searchParams.get('duration') || '0',
+          lang: reqUrl.searchParams.get('lang') || '',
         });
         sendJson(res, 200, { ok: true, ...result });
         return;

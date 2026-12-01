@@ -49,6 +49,11 @@ export function createSubtitleController({
   // Session for which we already fell back to speech-to-text; the user may switch back without being overridden.
   let autoAsrSessionId = '';
   let announcedAsrKey = '';
+  // "Not downloaded" and "not signed in" notices are shown once per page load.
+  let asrModelNoticeShown = false;
+  let loginNoticeShown = false;
+  // Session whose automatic speech-to-text start should be followed by the "sign in" notice.
+  let pendingLoginNoticeSession = '';
   let wireRafId = 0;
 
   const renderer = new SubtitleRenderer(elements.subtitleOverlay, elements.videoPlayer, {
@@ -797,6 +802,7 @@ export function createSubtitleController({
 
   function resetSubtitles() {
     announcedAsrKey = '';
+    pendingLoginNoticeSession = '';
     loadGeneration += 1;
     stopAsrPolling();
     cancelServerAsrIfRunning();
@@ -837,6 +843,9 @@ export function createSubtitleController({
     if (announcedAsrKey === key) return;
     announcedAsrKey = key;
     if (asrErrorCode === 'MODEL_NOT_INSTALLED') {
+      // Mentioned once per page load; the subtitle panel keeps showing an "Install model" button.
+      if (asrModelNoticeShown) return;
+      asrModelNoticeShown = true;
       notify({
         id: 'asr-problem',
         level: 'warn',
@@ -947,6 +956,12 @@ export function createSubtitleController({
       }
       updateControlsUi();
       reportAsrProblem();
+      // Only say "using local recognition" when it really started; a missing model has its own notice.
+      if (pendingLoginNoticeSession === sessionId && asrState !== 'error' && !loginNoticeShown) {
+        loginNoticeShown = true;
+        notify({ id: 'asr-login', level: 'warn', text: t('subtitle.asrLoginHint') });
+      }
+      pendingLoginNoticeSession = '';
       if (isAsrBusy()) {
         scheduleAsrPoll(sessionId, gen);
       }
@@ -955,6 +970,7 @@ export function createSubtitleController({
       asrState = 'error';
       asrError = err.message || t('subtitle.asrStartError');
       asrErrorCode = null;
+      pendingLoginNoticeSession = '';
       updateControlsUi();
       reportAsrProblem();
     }
@@ -1083,10 +1099,17 @@ export function createSubtitleController({
       }
 
       // A video without any native subtitle track falls back to local speech-to-text, once per video.
-      if (autoAsr && activeTracks.length === 0 && !manual && autoAsrSessionId !== sessionId) {
+      // Skipped when the user has turned subtitles off, so the fallback never overrides that choice.
+      if (
+        autoAsr &&
+        state.subtitleEnabled &&
+        activeTracks.length === 0 &&
+        !manual &&
+        autoAsrSessionId !== sessionId
+      ) {
         autoAsrSessionId = sessionId;
+        pendingLoginNoticeSession = isSiteLoggedIn() ? '' : sessionId;
         switchToAsrMode();
-        if (!isSiteLoggedIn()) notify({ id: 'asr-login', level: 'warn', text: t('subtitle.asrLoginHint') });
       }
     } catch (err) {
       if (gen !== loadGeneration) return;

@@ -92,7 +92,7 @@ export async function fetchWithRiskRetry(urlOrFactory, fetcher, referer = WWW_RE
  * Fetches PipePipe's Bilibili home feed ("recommended" or "top100"),
  * preferring official translated fields when `lang` maps to a supported Bilibili locale.
  */
-export async function fetchFeed(kind = 'recommended', { lang = '', fetcher = fetch } = {}) {
+export async function fetchFeed(kind = 'recommended', { lang = '', rid = 0, fetcher = fetch } = {}) {
   const normalizedKind = kind === 'top100' ? 'top100' : 'recommended';
   const localeJson = buildBiliLocaleJson(lang);
   const langObj = localeJson ? resolveTargetLanguage(lang) : null;
@@ -104,9 +104,12 @@ export async function fetchFeed(kind = 'recommended', { lang = '', fetcher = fet
   let json;
 
   if (normalizedKind === 'top100') {
-    const targetUrl = localeJson
-      ? `${TOP_100_URL}?x-bili-locale-json=${encodeURIComponent(localeJson)}`
-      : TOP_100_URL;
+    // `rid` picks a partition (0 = whole site); anything that is not a small integer is ignored.
+    const partition = /^\d{1,4}$/.test(String(rid)) ? Number(rid) : 0;
+    const query = [];
+    if (partition > 0) query.push(`rid=${partition}`, 'type=all');
+    if (localeJson) query.push(`x-bili-locale-json=${encodeURIComponent(localeJson)}`);
+    const targetUrl = query.length > 0 ? `${TOP_100_URL}?${query.join('&')}` : TOP_100_URL;
     const out = await fetchWithRiskRetry(targetUrl, fetcher, referer);
     apiUrl = out.apiUrl;
     json = out.json;

@@ -1,6 +1,7 @@
 import { WWW_REFERER } from './cookies.js';
 import { fetchWithRiskRetry } from './feed.js';
 import { formatParamWithPercentSpace } from './wbi.js';
+import { buildBiliLocaleJson, resolveTargetLanguage } from '../../public/langDetect.js';
 
 /**
  * Video search, mirroring PipePipe's BilibiliSearchExtractor +
@@ -63,17 +64,20 @@ export function normalizeSearchItem(item) {
   };
 }
 
-export function buildSearchUrl(keyword, { page = 1, order = 'totalrank', duration = '0' } = {}) {
+export function buildSearchUrl(keyword, { page = 1, order = 'totalrank', duration = '0', lang = '' } = {}) {
   const safeOrder = SEARCH_ORDERS.includes(order) ? order : 'totalrank';
   const safeDuration = SEARCH_DURATIONS.includes(String(duration)) ? String(duration) : '0';
   const safePage = Math.max(1, Math.min(50, Number.parseInt(page, 10) || 1));
+  // Ask for the site's own translation of the target language (like the English site does), if there is one.
+  const localeJson = buildBiliLocaleJson(lang);
+  const localeParam = localeJson ? `&x-bili-locale-json=${encodeURIComponent(localeJson)}` : '';
   return (
     `${SEARCH_URL}?search_type=video&order=${safeOrder}&duration=${safeDuration}` +
-    `&keyword=${formatParamWithPercentSpace(keyword)}&page=${safePage}`
+    `&keyword=${formatParamWithPercentSpace(keyword)}&page=${safePage}${localeParam}`
   );
 }
 
-export async function searchVideos(keyword, { page = 1, order, duration, fetcher = fetch } = {}) {
+export async function searchVideos(keyword, { page = 1, order, duration, lang = '', fetcher = fetch } = {}) {
   const query = String(keyword || '').trim();
   if (!query) {
     throw new Error('请输入搜索关键词');
@@ -82,8 +86,10 @@ export async function searchVideos(keyword, { page = 1, order, duration, fetcher
     throw new Error('搜索关键词过长');
   }
 
-  const url = buildSearchUrl(query, { page, order, duration });
-  const { json } = await fetchWithRiskRetry(url, fetcher, WWW_REFERER);
+  const url = buildSearchUrl(query, { page, order, duration, lang });
+  const biliLocale = buildBiliLocaleJson(lang) ? resolveTargetLanguage(lang)?.biliLocale : '';
+  const referer = biliLocale ? `https://www.bilibili.com/${biliLocale}/` : WWW_REFERER;
+  const { json } = await fetchWithRiskRetry(url, fetcher, referer);
   if (json?.code !== 0) {
     throw new Error(json?.message || `搜索失败 (code: ${json?.code})`);
   }

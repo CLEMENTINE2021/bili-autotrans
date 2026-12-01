@@ -1,5 +1,5 @@
 import { createAuthController } from './authUi.js?v=10';
-import { createCommentsController } from './commentsUi.js?v=8';
+import { createCommentsController } from './commentsUi.js?v=9';
 import { DanmakuRenderer } from './danmakuRenderer.js?v=15';
 import {
   createI18n,
@@ -12,17 +12,17 @@ import {
   buildBilibiliVideoUrl,
   DEFAULT_TARGET_LANG,
   getBilibiliUrlLabel,
-  needsResidualTranslation,
   TARGET_LANGUAGES,
 } from './langDetect.js?v=5';
 import { createModelsController } from './modelsUi.js?v=2';
 import { createSystemNotices } from './systemNotices.js?v=1';
-import { createSubtitleController } from './subtitleUi.js?v=35';
+import { createSubtitleController } from './subtitleUi.js?v=36';
+import { createFeedTabsUi } from './feedTabsUi.js?v=1';
+import { filterItems } from './feedTabs.js?v=1';
 
 const HISTORY_KEY = 'pipepipe_bili_history_v1';
 const PREFS_KEY = 'pipepipe_bili_danmaku_v1';
 const MAX_HISTORY = 8;
-const MAX_TEXT_CACHE = 1000;
 const CODEC_RANK = { avc: 3, av1: 2, vp9: 2, hevc: 1 };
 
 const $ = (id) => document.getElementById(id);
@@ -84,6 +84,26 @@ const elements = {
   feedHeader: $('feedHeader'),
   feedTabs: document.querySelectorAll('.seg-tab[data-feed-kind]'),
   refreshFeedBtn: $('refreshFeedBtn'),
+  customFeedTabs: $('customFeedTabs'),
+  addFeedTabBtn: $('addFeedTabBtn'),
+  editFeedTabBtn: $('editFeedTabBtn'),
+  feedTabModal: $('feedTabModal'),
+  feedTabModalTitle: $('feedTabModalTitle'),
+  feedTabForm: $('feedTabForm'),
+  feedTabCloseBtn: $('feedTabCloseBtn'),
+  feedTabError: $('feedTabError'),
+  feedTabName: $('feedTabName'),
+  feedTabSource: $('feedTabSource'),
+  feedTabRankingRow: $('feedTabRankingRow'),
+  feedTabPartition: $('feedTabPartition'),
+  feedTabSearchRow: $('feedTabSearchRow'),
+  feedTabKeyword: $('feedTabKeyword'),
+  feedTabOrder: $('feedTabOrder'),
+  feedTabExclude: $('feedTabExclude'),
+  feedTabMinDuration: $('feedTabMinDuration'),
+  feedTabMaxDuration: $('feedTabMaxDuration'),
+  feedTabMinViews: $('feedTabMinViews'),
+  feedTabDeleteBtn: $('feedTabDeleteBtn'),
   searchHeader: $('searchHeader'),
   searchSummary: $('searchSummary'),
   clearSearchBtn: $('clearSearchBtn'),
@@ -127,7 +147,6 @@ const elements = {
   audioTrackSelect: $('audioTrackSelect'),
   speedSelect: $('speedSelect'),
   danmakuToggleBtn: $('danmakuToggleBtn'),
-  danmakuTranslateBtn: $('danmakuTranslateBtn'),
   danmakuOpacitySelect: $('danmakuOpacitySelect'),
   danmakuDensitySelect: $('danmakuDensitySelect'),
   subtitleToggleBtn: $('subtitleToggleBtn'),
@@ -221,7 +240,6 @@ const state = {
 
   danmakuCount: 0,
   danmakuEnabled: true,
-  danmakuTranslateEnabled: true,
   danmakuOpacity: '0.95',
   danmakuDensity: 'balanced',
   siteLang: DEFAULT_TARGET_LANG,
@@ -237,25 +255,24 @@ const state = {
 
 let translatorPollTimer = null;
 let listRequestGeneration = 0;
-let textTranslationGeneration = 0;
-let textTranslationAbort = null;
 let lastVisitorSession = null;
 let lastTranslatorStatus = null;
 let lastDanmakuStatusKey = '';
 let lastFeedErrorState = null;
 let lastSearchSummaryState = null;
 let playerHudControls = null;
-const textTranslationCache = new Map();
 
 const i18n = createI18n({ initialLocale: state.siteLang });
 const t = (key, vars) => i18n.t(key, vars);
 const systemNotices = createSystemNotices({ container: elements.systemNotices, t });
+// Custom home tabs; paging position of the keyword-search ones ("换一批" moves to the next page).
+const feedTabsUi = createFeedTabsUi({ elements, t, onSelect: (kind) => loadFeed(kind) });
+const customFeedPages = new Map();
 
-const danmakuRenderer = new DanmakuRenderer(elements.danmakuLayer, elements.videoPlayer, {
-  onTranslateError: (msg) => {
-    elements.danmakuTranslateBtn.title = t('danmaku.translateHintTitle', { msg });
-  },
-});
+const danmakuRenderer = new DanmakuRenderer(elements.danmakuLayer, elements.videoPlayer);
+// Danmaku, titles and comments show only Bilibili's own translation (requested per site language);
+// nothing here is sent to the local translation model.
+danmakuRenderer.setTranslateEnabled(false);
 
 // ---------------------------------------------------------------------------
 // Formatting helpers
@@ -405,119 +422,20 @@ function renderLanguageSelect() {
   syncSiteLangMenu();
 }
 
-function cancelTextTranslations() {
-  textTranslationGeneration += 1;
-  if (textTranslationAbort) {
-    textTranslationAbort.abort();
-    textTranslationAbort = null;
-  }
-}
-
-function getCachedText(targetLang, src) {
-  const key = `${targetLang}:${src}`;
-  if (!textTranslationCache.has(key)) return undefined;
-  const val = textTranslationCache.get(key);
-  textTranslationCache.delete(key);
-  textTranslationCache.set(key, val);
-  return val;
-}
-
-function setCachedText(targetLang, src, val) {
-  const key = `${targetLang}:${src}`;
-  if (textTranslationCache.has(key)) {
-    textTranslationCache.delete(key);
-  } else if (textTranslationCache.size >= MAX_TEXT_CACHE) {
-    const oldest = textTranslationCache.keys().next().value;
-    if (oldest !== undefined) textTranslationCache.delete(oldest);
-  }
-  textTranslationCache.set(key, val);
-}
-
-/**
- * Translates texts that Bilibili's official locale API left untranslated.
- * Each binding: { text, officialTranslated, originalText, onTranslated }.
- */
-async function translateTextBindings(bindings, targetLang = state.siteLang) {
-  if (targetLang === 'zh' || !Array.isArray(bindings) || bindings.length === 0) return;
-
-  const uniqueTexts = [];
-  const bindingsByText = new Map();
-  for (const b of bindings) {
-    const text = String(b.text || '').trim();
-    if (!text) continue;
-    const cached = getCachedText(targetLang, text);
-    if (cached !== undefined) {
-      b.onTranslated?.(cached);
-      continue;
-    }
-    if (!needsResidualTranslation(text, targetLang, {
-      officialTranslated: Boolean(b.officialTranslated),
-      originalText: b.originalText || '',
-    })) {
-      continue;
-    }
-    if (!bindingsByText.has(text)) {
-      bindingsByText.set(text, []);
-      uniqueTexts.push(text);
-    }
-    bindingsByText.get(text).push(b);
-  }
-  if (uniqueTexts.length === 0) return;
-
-  cancelTextTranslations();
-  const gen = textTranslationGeneration;
-  const controller = new AbortController();
-  textTranslationAbort = controller;
-
-  try {
-    for (let i = 0; i < uniqueTexts.length; i += 6) {
-      if (gen !== textTranslationGeneration) break;
-      const slice = uniqueTexts.slice(i, i + 6);
-      const res = await fetch('/api/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ texts: slice, mode: 'comment', targetLang }),
-        signal: controller.signal,
-      });
-      const json = await res.json();
-      if (gen !== textTranslationGeneration || !res.ok || !json.ok) break;
-      updateTranslatorStatus(json.translator);
-      const out = json.translations || [];
-      slice.forEach((src, j) => {
-        const translated = out[j] || src;
-        setCachedText(targetLang, src, translated);
-        for (const binding of bindingsByText.get(src) || []) {
-          binding.onTranslated?.(translated);
-        }
-      });
-    }
-  } catch {
-    // aborted or failed: keep original labels
-  } finally {
-    if (textTranslationAbort === controller) textTranslationAbort = null;
-  }
-}
-
-function titleBinding(item, onTranslated) {
-  return {
-    text: item.title,
-    officialTranslated: Boolean(item.hasOfficialTranslation),
-    originalText: item.rawTitle || item.title,
-    onTranslated,
-  };
-}
-
 // ---------------------------------------------------------------------------
 // Server status (session, translator model)
 // ---------------------------------------------------------------------------
 
 const announcedTranslatorProblems = new Set();
 
-/** Tells the user, once per video, when translation cannot run: model missing or failed to load. */
+/**
+ * Tells the user when translation cannot run. A missing model is mentioned once per page load (the header
+ * pill keeps pointing at it afterwards); a load failure is reported once per video.
+ */
 function announceTranslatorProblems(tr = lastTranslatorStatus) {
   const sessionId = state.data?.sessionId;
   if (!tr || !sessionId) return;
-  const key = `${sessionId}:${tr.state}`;
+  const key = tr.state === 'not_installed' ? 'not_installed' : `${sessionId}:${tr.state}`;
   if (announcedTranslatorProblems.has(key)) return;
   if (tr.state === 'not_installed') {
     announcedTranslatorProblems.add(key);
@@ -541,18 +459,6 @@ function updateTranslatorStatus(tr) {
     state.targetLanguages = tr.languages;
     renderLanguageSelect();
   }
-
-  const gpuPart = Array.isArray(tr.gpuDevices) && tr.gpuDevices.length > 0 ? ` (${tr.gpuDevices[0]})` : '';
-  const dlTag = tr.downloaded === false ? t('translator.notCachedTag') : '';
-  const fallback = tr.fallbackReason ? t('translator.fallbackTag', { reason: tr.fallbackReason }) : '';
-  elements.danmakuTranslateBtn.title = t('translator.title', {
-    model: tr.model,
-    backend: tr.backend || 'node-llama-cpp',
-    device: tr.device || 'auto',
-    gpuPart,
-    dlTag,
-    fallback,
-  });
 
   const pill = elements.translatorModelStatus;
   pill.classList.remove('error');
@@ -712,11 +618,7 @@ function createVideoCard(item, { compact = false } = {}) {
   card.append(createThumb(item.thumbnailUrl, item.duration), body);
   card.addEventListener('click', () => openVideo(item.bvid));
 
-  const binding = titleBinding(item, (translated) => {
-    title.textContent = translated;
-    card.title = translated;
-  });
-  return { card, binding };
+  return card;
 }
 
 function renderVideoGrid(items, { append = false, emptyText = '' } = {}) {
@@ -728,13 +630,9 @@ function renderVideoGrid(items, { append = false, emptyText = '' } = {}) {
     elements.feedGrid.appendChild(empty);
     return;
   }
-  const bindings = [];
   for (const item of items) {
-    const { card, binding } = createVideoCard(item);
-    elements.feedGrid.appendChild(card);
-    bindings.push(binding);
+    elements.feedGrid.appendChild(createVideoCard(item));
   }
-  translateTextBindings(bindings);
 }
 
 function renderSkeletons(count = 12) {
@@ -762,15 +660,45 @@ function showListError(message) {
   elements.feedError.classList.remove('hidden');
 }
 
-async function loadFeed(kind = state.feedKind) {
+async function fetchCustomTabItems(tab, { advance }) {
+  if (tab.source === 'search') {
+    let page = customFeedPages.get(tab.id) || 1;
+    if (advance) page += 1;
+    const params = new URLSearchParams({ q: tab.keyword, page: String(page), order: tab.order,
+      duration: '0',
+      lang: state.siteLang,
+    });
+    let res = await fetch(`/api/search?${params}`);
+    let json = await res.json();
+    // Past the last page: start over from the first.
+    if (res.ok && json.ok && page > 1 && json.items.length === 0) {
+      page = 1;
+      params.set('page', '1');
+      res = await fetch(`/api/search?${params}`);
+      json = await res.json();
+    }
+    if (!res.ok || !json.ok) throw new Error(json.error || t('home.feedHttpError', { status: res.status }));
+    customFeedPages.set(tab.id, page);
+    return json.items;
+  }
+  const res = await fetch(`/api/feed?kind=top100&rid=${tab.rid}&lang=${encodeURIComponent(state.siteLang)}`);
+  const json = await res.json();
+  if (!res.ok || !json.ok) throw new Error(json.error || t('home.feedHttpError', { status: res.status }));
+  return json.items;
+}
+
+async function loadFeed(kind = state.feedKind, { refresh = false } = {}) {
+  const customTab = feedTabsUi.getTab(kind);
+  if (kind.startsWith('custom:') && !customTab) kind = 'recommended';
+  if (customTab && !refresh) customFeedPages.delete(customTab.id);
   setListMode('feed');
   state.feedKind = kind;
+  feedTabsUi.render(kind);
   state.listLang = state.siteLang;
   lastFeedErrorState = null;
   lastSearchSummaryState = null;
   const reqGen = ++listRequestGeneration;
-  cancelTextTranslations();
-  for (const tab of elements.feedTabs) {
+  for (const tab of document.querySelectorAll('.seg-tab[data-feed-kind]')) {
     const active = tab.dataset.feedKind === kind;
     tab.classList.toggle('active', active);
     tab.setAttribute('aria-selected', String(active));
@@ -781,6 +709,15 @@ async function loadFeed(kind = state.feedKind) {
   renderSkeletons();
 
   try {
+    if (customTab) {
+      const items = await fetchCustomTabItems(customTab, { advance: refresh });
+      if (reqGen !== listRequestGeneration) return;
+      renderVideoGrid(filterItems(items, customTab.filters), {
+        emptyText: items.length > 0 ? t('feedTabs.emptyAfterFilter') : t('home.emptyFeed'),
+      });
+      fetchStatus();
+      return;
+    }
     const res = await fetch(`/api/feed?kind=${encodeURIComponent(kind)}&lang=${encodeURIComponent(state.siteLang)}`);
     const json = await res.json();
     if (reqGen !== listRequestGeneration) return;
@@ -805,7 +742,6 @@ async function runSearch({ append = false } = {}) {
   lastFeedErrorState = null;
   const reqGen = ++listRequestGeneration;
   if (!append) {
-    cancelTextTranslations();
     s.page = 1;
     lastSearchSummaryState = { kind: 'searching', query: s.query };
     elements.searchSummary.textContent = t('home.searching', { query: s.query });
@@ -822,6 +758,7 @@ async function runSearch({ append = false } = {}) {
       page: String(append ? s.page + 1 : 1),
       order: s.order,
       duration: s.duration,
+      lang: state.siteLang,
     });
     const res = await fetch(`/api/search?${params}`);
     const json = await res.json();
@@ -883,7 +820,6 @@ function setUrl(params, { replace = false } = {}) {
 }
 
 function teardownPlayer() {
-  cancelTextTranslations();
   destroyDashPlayer();
   danmakuRenderer.setItems([]);
   subtitleUi.resetSubtitles();
@@ -1114,7 +1050,7 @@ function showSideTab(tab) {
   elements.relatedList.classList.toggle('hidden', tab !== 'related');
 }
 
-function renderPages(data, bindings) {
+function renderPages(data) {
   const pages = data.pages || [];
   const multiPart = pages.length > 1;
   elements.sideTabs.classList.toggle('hidden', !multiPart);
@@ -1138,21 +1074,10 @@ function renderPages(data, bindings) {
     });
     elements.pagesList.appendChild(btn);
     if (p.page === data.pageNumber) requestAnimationFrame(() => btn.scrollIntoView({ block: 'nearest' }));
-
-    if (p.part) {
-      bindings.push({
-        text: p.part,
-        officialTranslated: Boolean(p.hasOfficialTranslation),
-        originalText: p.rawPart || p.part,
-        onTranslated: (translated) => {
-          label.textContent = `P${p.page} ${translated}`;
-        },
-      });
-    }
   }
 }
 
-function renderRelatedVideos(items, bindings) {
+function renderRelatedVideos(items) {
   elements.relatedList.innerHTML = '';
   if (items.length === 0) {
     const empty = document.createElement('div');
@@ -1162,9 +1087,7 @@ function renderRelatedVideos(items, bindings) {
     return;
   }
   for (const item of items) {
-    const { card, binding } = createVideoCard(item, { compact: true });
-    elements.relatedList.appendChild(card);
-    bindings.push(binding);
+    elements.relatedList.appendChild(createVideoCard(item, { compact: true }));
   }
 }
 
@@ -1182,7 +1105,7 @@ function updateBvidLink(data) {
   elements.bvidLink.title = getBilibiliUrlLabel(state.siteLang, t);
 }
 
-function renderMetadata(data, bindings) {
+function renderMetadata(data) {
   updateBvidLink(data);
   elements.videoTitle.textContent = data.title;
   document.title = t('app.titlePlayer', { title: data.title });
@@ -1206,25 +1129,12 @@ function renderMetadata(data, bindings) {
   }
 
   elements.videoDesc.textContent = data.description || t('player.noDesc');
-
-  const official = Boolean(data.hasOfficialTitleTranslation);
-  const push = (text, onTranslated) => {
-    if (text) bindings.push({ text, officialTranslated: official, onTranslated });
-  };
-  push(data.title, (tr) => {
-    elements.videoTitle.textContent = tr;
-    document.title = t('app.titlePlayer', { title: tr });
-  });
-  push(data.partTitle, (tr) => { elements.partSubtitle.textContent = partLabel(tr); });
-  push(data.description, (tr) => { elements.videoDesc.textContent = tr; });
 }
 
 function renderVideoTexts(data) {
-  const bindings = [];
-  renderPages(data, bindings);
-  renderRelatedVideos(data.relatedVideos || [], bindings);
-  renderMetadata(data, bindings);
-  translateTextBindings(bindings);
+  renderPages(data);
+  renderRelatedVideos(data.relatedVideos || []);
+  renderMetadata(data);
 }
 
 async function loadVideo(rawInput, page = null) {
@@ -1267,7 +1177,6 @@ async function loadVideo(rawInput, page = null) {
     setUrl({ url: data.bvid, p: String(data.pageNumber) }, { replace: true });
     saveHistory({ bvid: data.bvid, title: data.title });
 
-    if (state.danmakuTranslateEnabled) warmupTranslator();
     announceTranslatorProblems();
     loadVideoDanmaku(data.sessionId);
     subtitleUi.loadSubtitles(data.sessionId);
@@ -1317,10 +1226,6 @@ function updateDanmakuControls(statusKey = '') {
     : t('danmaku.toggle', { state: state.danmakuEnabled ? t('common.on') : t('common.off'), countPart });
   elements.danmakuToggleBtn.classList.toggle('active', state.danmakuEnabled);
   elements.hudDanmakuBtn.classList.toggle('active', state.danmakuEnabled);
-  elements.danmakuTranslateBtn.textContent = t('danmaku.translateToggle', {
-    state: state.danmakuTranslateEnabled ? t('common.on') : t('common.off'),
-  });
-  elements.danmakuTranslateBtn.classList.toggle('active', state.danmakuTranslateEnabled);
 }
 
 async function loadVideoDanmaku(sessionId) {
@@ -1360,7 +1265,6 @@ function savePrefs() {
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify({
       enabled: state.danmakuEnabled,
-      translateEnabled: state.danmakuTranslateEnabled,
       opacity: state.danmakuOpacity,
       density: state.danmakuDensity,
       siteLang: state.siteLang,
@@ -1383,7 +1287,6 @@ function loadPrefs() {
       if (typeof saved[key] === 'boolean') state[target] = saved[key];
     };
     bool('enabled', 'danmakuEnabled');
-    bool('translateEnabled', 'danmakuTranslateEnabled');
     bool('subtitleEnabled', 'subtitleEnabled');
     bool('subtitleTranslateEnabled', 'subtitleTranslateEnabled');
     bool('subtitleBilingual', 'subtitleBilingual');
@@ -1398,7 +1301,6 @@ function loadPrefs() {
     // ignore corrupt prefs
   }
   danmakuRenderer.setEnabled(state.danmakuEnabled);
-  danmakuRenderer.setTranslateEnabled(state.danmakuTranslateEnabled);
   danmakuRenderer.setOpacity(state.danmakuOpacity);
   danmakuRenderer.setDensity(state.danmakuDensity);
   danmakuRenderer.setTargetLang(state.siteLang);
@@ -2053,7 +1955,7 @@ elements.searchForm.addEventListener('submit', (e) => {
 for (const tab of elements.feedTabs) {
   tab.addEventListener('click', () => loadFeed(tab.dataset.feedKind || 'recommended'));
 }
-elements.refreshFeedBtn.addEventListener('click', () => loadFeed(state.feedKind));
+elements.refreshFeedBtn.addEventListener('click', () => loadFeed(state.feedKind, { refresh: true }));
 elements.clearSearchBtn.addEventListener('click', exitSearch);
 elements.loadMoreBtn.addEventListener('click', () => runSearch({ append: true }));
 
@@ -2106,14 +2008,6 @@ elements.speedSelect.addEventListener('change', () => {
 });
 
 elements.danmakuToggleBtn.addEventListener('click', toggleDanmaku);
-
-elements.danmakuTranslateBtn.addEventListener('click', () => {
-  state.danmakuTranslateEnabled = !state.danmakuTranslateEnabled;
-  if (state.danmakuTranslateEnabled) warmupTranslator();
-  danmakuRenderer.setTranslateEnabled(state.danmakuTranslateEnabled);
-  savePrefs();
-  updateDanmakuControls();
-});
 
 elements.danmakuOpacitySelect.addEventListener('change', () => {
   state.danmakuOpacity = elements.danmakuOpacitySelect.value;
@@ -2205,7 +2099,6 @@ elements.siteLangSelect.addEventListener('change', async () => {
   if (elements.lmtTargetLangSelect) elements.lmtTargetLangSelect.value = state.siteLang;
   syncSiteLangMenu();
   savePrefs();
-  cancelTextTranslations();
   danmakuRenderer.setTargetLang(state.siteLang);
   await i18n.setLocale(state.siteLang);
   applyUiLanguage();

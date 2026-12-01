@@ -1,5 +1,71 @@
 import { defaultTranslate } from './i18n.js?v=3';
 
+/**
+ * Full-size view of a comment's pictures inside the page, so clicking one does not open a new tab.
+ * Esc, a click outside the picture or the close button close it; the arrow keys and buttons step through
+ * the pictures of the same comment.
+ */
+function openImageLightbox(sources, startIndex, closeLabel) {
+  const urls = sources.filter(Boolean);
+  if (urls.length === 0) return;
+  let index = Math.max(0, Math.min(startIndex, urls.length - 1));
+
+  const root = document.createElement('div');
+  root.className = 'image-lightbox';
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-modal', 'true');
+
+  const img = document.createElement('img');
+  img.className = 'image-lightbox-img';
+  img.referrerPolicy = 'no-referrer';
+  img.alt = '';
+
+  const makeButton = (cls, text, label) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `image-lightbox-btn ${cls}`;
+    b.textContent = text;
+    if (label) b.setAttribute('aria-label', label);
+    return b;
+  };
+  const closeBtn = makeButton('image-lightbox-close', '✕', closeLabel);
+  const prevBtn = makeButton('image-lightbox-prev', '‹');
+  const nextBtn = makeButton('image-lightbox-next', '›');
+  prevBtn.hidden = nextBtn.hidden = urls.length < 2;
+  root.append(img, closeBtn, prevBtn, nextBtn);
+
+  function show(i) {
+    index = (i + urls.length) % urls.length;
+    img.src = urls[index];
+  }
+  function close() {
+    document.removeEventListener('keydown', onKey, true);
+    root.remove();
+  }
+  function onKey(e) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    } else if (urls.length > 1 && e.key === 'ArrowLeft') {
+      show(index - 1);
+    } else if (urls.length > 1 && e.key === 'ArrowRight') {
+      show(index + 1);
+    }
+  }
+
+  root.addEventListener('click', (e) => {
+    if (e.target === img) return;
+    if (e.target === prevBtn) show(index - 1);
+    else if (e.target === nextBtn) show(index + 1);
+    else close();
+  });
+  document.addEventListener('keydown', onKey, true);
+  show(index);
+  document.body.appendChild(root);
+  closeBtn.focus();
+}
+
 function escapeRegExp(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -128,11 +194,18 @@ export function createCommentsController({
     if (Array.isArray(item.pictures) && item.pictures.length > 0) {
       const pics = document.createElement('div');
       pics.className = 'comment-pictures';
-      for (const pic of item.pictures) {
+      const pictureSources = item.pictures.map((p) => p.src);
+      item.pictures.forEach((pic, picIndex) => {
         const link = document.createElement('a');
         link.href = pic.src;
         link.target = '_blank';
         link.rel = 'noreferrer';
+        // A plain click opens the picture in the page; modified clicks keep the normal link behaviour.
+        link.addEventListener('click', (e) => {
+          if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          openImageLightbox(pictureSources, picIndex, t('common.close'));
+        });
         const img = document.createElement('img');
         img.referrerPolicy = 'no-referrer';
         img.loading = 'lazy';
@@ -140,7 +213,7 @@ export function createCommentsController({
         img.alt = '';
         link.appendChild(img);
         pics.appendChild(link);
-      }
+      });
       body.appendChild(pics);
     }
 

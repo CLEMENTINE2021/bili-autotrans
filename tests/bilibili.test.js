@@ -2071,6 +2071,9 @@ test('search helpers mirror PipePipe BilibiliSearchExtractor parsing', () => {
     url,
     'https://api.bilibili.com/x/web-interface/search/type?search_type=video&order=totalrank&duration=0&keyword=a%20b&page=3'
   );
+  // A target language with an official Bilibili locale asks the search API for that locale.
+  assert.match(buildSearchUrl('a', { lang: 'en' }), /&x-bili-locale-json=/);
+  assert.doesNotMatch(buildSearchUrl('a', { lang: '' }), /x-bili-locale-json/);
 });
 
 test('/api/search forwards query params and rejects empty keywords', async () => {
@@ -2087,12 +2090,12 @@ test('/api/search forwards query params and rejects empty keywords', async () =>
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
-    const res = await fetch(`${base}/api/search?q=${encodeURIComponent('原神')}&page=2&order=click&duration=1`);
+    const res = await fetch(`${base}/api/search?q=${encodeURIComponent('原神')}&page=2&order=click&duration=1&lang=en`);
     assert.equal(res.status, 200);
     const json = await res.json();
     assert.equal(json.ok, true);
     assert.equal(json.hasMore, true);
-    assert.deepEqual(calls[0], { q: '原神', page: '2', order: 'click', duration: '1' });
+    assert.deepEqual(calls[0], { q: '原神', page: '2', order: 'click', duration: '1', lang: 'en' });
 
     const empty = await fetch(`${base}/api/search?q=`);
     assert.equal(empty.status, 400);
@@ -2523,6 +2526,21 @@ test('createSubtitleController keeps translation node and wires inactive when in
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(notices[0].level, 'error');
     assert.match(notices[0].text, /ffmpeg missing/);
+
+    // 9. "Not signed in" and "not downloaded" notices appear once per page load
+    notices.length = 0;
+    controller.setSiteLoginStatus(false);
+    state.siteLoggedIn = false;
+    state.data = { sessionId: 'sess-5', bvid: 'BV1aa' };
+    fetchPlan.asrStart = { ok: true, asr: { state: 'ready', processedSec: 12, durationSec: 12, newItems: [] } };
+    await controller.loadSubtitles('sess-5');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(notices.filter((n) => n.id === 'asr-login').length, 0, 'sign-in notice was already shown once');
+    state.data = { sessionId: 'sess-6', bvid: 'BV1bb' };
+    fetchPlan.asrStart = { ok: true, asr: { state: 'error', error: 'missing', errorCode: 'MODEL_NOT_INSTALLED', newItems: [] } };
+    await controller.loadSubtitles('sess-6');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(notices.length, 0, 'missing-model notice was already shown once');
     controller.resetSubtitles();
   } finally {
     controller.resetSubtitles();

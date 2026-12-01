@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bili AutoTrans</title>
-  <link rel="stylesheet" href="/styles.css?v=58" />
+  <link rel="stylesheet" href="/styles.css?v=60" />
 </head>
 <body>
   <div class="aurora" aria-hidden="true"></div>
@@ -68,6 +68,8 @@
       </div>
     </header>
 
+    <div id="systemNotices" class="system-notices"></div>
+
     <main class="workspace">
       <!-- 首页：推荐流 / 搜索结果 -->
       <section id="homeView" class="home-view">
@@ -83,6 +85,9 @@
               <div class="seg-tabs" role="tablist" aria-label="推荐流" data-i18n-aria-label="home.feedTablistAria">
                 <button type="button" class="seg-tab active" data-feed-kind="recommended" role="tab" aria-selected="true" data-i18n="home.tabRecommended">推荐</button>
                 <button type="button" class="seg-tab" data-feed-kind="top100" role="tab" aria-selected="false" data-i18n="home.tabTop100">热门 Top 100</button>
+                <span id="customFeedTabs" class="custom-feed-tabs"></span>
+                <button id="addFeedTabBtn" type="button" class="seg-tab seg-tab-icon" title="新建推荐标签" data-i18n-title="feedTabs.add" aria-label="新建推荐标签" data-i18n-aria-label="feedTabs.add">+</button>
+                <button id="editFeedTabBtn" type="button" class="seg-tab seg-tab-icon hidden" title="编辑标签" data-i18n-title="feedTabs.edit" aria-label="编辑标签" data-i18n-aria-label="feedTabs.edit">✎</button>
               </div>
               <button id="refreshFeedBtn" type="button" class="header-btn" data-i18n="home.refreshFeed">换一批</button>
             </div>
@@ -173,7 +178,6 @@
                 <video id="videoPlayer" playsinline></video>
                 <div id="danmakuLayer" class="danmaku-layer" aria-hidden="true"></div>
                 <div id="subtitleOverlay" class="subtitle-overlay hidden" aria-live="polite"></div>
-                <div id="systemNotices" class="system-notices"></div>
                 <div id="playerOverlay" class="player-overlay hidden">
                   <div class="spinner"></div>
                   <span id="overlayMessage" data-i18n="player.loadingOverlay">正在加载…</span>
@@ -206,7 +210,6 @@
                           <div class="hud-page" data-hud-page="main">
                             <div class="hud-pop-section">
                               <button id="danmakuToggleBtn" type="button" class="hud-opt active" title="开启或关闭弹幕" data-i18n-title="danmaku.toggleTitle">弹幕 · 开</button>
-                              <button id="danmakuTranslateBtn" type="button" class="hud-opt active">弹幕翻译 · 开</button>
                             </div>
                             <div class="hud-pop-section">
                               <button type="button" class="hud-opt hud-opt-nav" data-hud-goto="advanced">
@@ -619,6 +622,60 @@
     </div>
   </div>
 
+  <div id="feedTabModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="feedTabModalTitle">
+    <form id="feedTabForm" class="modal-dialog" autocomplete="off">
+      <div class="modal-header">
+        <h3 id="feedTabModalTitle" class="modal-title" data-i18n="feedTabs.titleNew">新建推荐标签</h3>
+        <button id="feedTabCloseBtn" type="button" class="modal-close-btn" aria-label="关闭" data-i18n-aria-label="common.close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="feedTabError" class="error-banner hidden" role="alert"></div>
+        <label class="feed-field"><span data-i18n="feedTabs.name">名称</span>
+          <input id="feedTabName" class="feed-field-input" type="text" maxlength="24" />
+        </label>
+        <label class="feed-field"><span data-i18n="feedTabs.source">来源</span>
+          <select id="feedTabSource" class="feed-field-input">
+            <option value="ranking" data-i18n="feedTabs.sourceRanking">分区排行</option>
+            <option value="search" data-i18n="feedTabs.sourceSearch">关键词搜索</option>
+          </select>
+        </label>
+        <label id="feedTabRankingRow" class="feed-field"><span data-i18n="feedTabs.partition">分区</span>
+          <select id="feedTabPartition" class="feed-field-input"></select>
+        </label>
+        <div id="feedTabSearchRow" class="feed-field-group hidden">
+          <label class="feed-field"><span data-i18n="feedTabs.keyword">关键词</span>
+            <input id="feedTabKeyword" class="feed-field-input" type="text" maxlength="100" />
+          </label>
+          <label class="feed-field"><span data-i18n="home.sortAria">排序</span>
+            <select id="feedTabOrder" class="feed-field-input">
+              <option value="totalrank" data-i18n="home.sortTotalrank">综合排序</option>
+              <option value="click" data-i18n="home.sortClick">最多播放</option>
+              <option value="pubdate" data-i18n="home.sortPubdate">最新发布</option>
+            </select>
+          </label>
+        </div>
+        <label class="feed-field"><span data-i18n="feedTabs.exclude">屏蔽词（逗号分隔，匹配标题或 UP 主）</span>
+          <input id="feedTabExclude" class="feed-field-input" type="text" />
+        </label>
+        <div class="feed-field-group feed-field-row">
+          <label class="feed-field"><span data-i18n="feedTabs.minDuration">最短时长（分钟）</span>
+            <input id="feedTabMinDuration" class="feed-field-input" type="number" min="0" max="1000" inputmode="numeric" />
+          </label>
+          <label class="feed-field"><span data-i18n="feedTabs.maxDuration">最长时长（分钟）</span>
+            <input id="feedTabMaxDuration" class="feed-field-input" type="number" min="0" max="1000" inputmode="numeric" />
+          </label>
+          <label class="feed-field"><span data-i18n="feedTabs.minViews">最低播放量</span>
+            <input id="feedTabMinViews" class="feed-field-input" type="number" min="0" inputmode="numeric" />
+          </label>
+        </div>
+        <div class="feed-field-actions">
+          <button id="feedTabDeleteBtn" type="button" class="header-btn auth-logout-btn hidden" data-i18n="feedTabs.delete">删除</button>
+          <button type="submit" class="btn btn-primary" data-i18n="feedTabs.save">保存</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
   <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
     <div class="modal-dialog auth-modal-dialog">
       <div class="modal-header">
@@ -740,6 +797,6 @@
   </div>
 
   <script src="/vendor/dash.all.min.js"></script>
-  <script type="module" src="/app.js?v=72"></script>
+  <script type="module" src="/app.js?v=76"></script>
 </body>
 </html>
