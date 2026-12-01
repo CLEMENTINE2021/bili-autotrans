@@ -45,6 +45,8 @@ export function createSubtitleController({
   let asrError = null;
   let asrErrorCode = null;
   let usingAsrSubtitles = false;
+  // Session for which we already fell back to speech-to-text; the user may switch back without being overridden.
+  let autoAsrSessionId = '';
   let wireRafId = 0;
 
   const renderer = new SubtitleRenderer(elements.subtitleOverlay, elements.videoPlayer, {
@@ -980,7 +982,7 @@ export function createSubtitleController({
     startAsrTranscription({ forceRestart });
   }
 
-  async function loadSubtitles(sessionId, { lan = '', refresh = false, manual = false } = {}) {
+  async function loadSubtitles(sessionId, { lan = '', refresh = false, manual = false, autoAsr = true } = {}) {
     const gen = ++loadGeneration;
     if (manual && lan) {
       manuallySelectedLan = lan;
@@ -1050,6 +1052,12 @@ export function createSubtitleController({
         renderer.getStats().translatable > 0
       ) {
         warmupTranslator();
+      }
+
+      // A video without any native subtitle track falls back to local speech-to-text, once per video.
+      if (autoAsr && activeTracks.length === 0 && !manual && autoAsrSessionId !== sessionId) {
+        autoAsrSessionId = sessionId;
+        switchToAsrMode();
       }
     } catch (err) {
       if (gen !== loadGeneration) return;

@@ -2335,6 +2335,7 @@ test('createSubtitleController keeps translation node and wires inactive when in
       };
     }
     if (String(url).startsWith('/api/asr/start')) {
+      fetchPlan.asrStartCalls = (fetchPlan.asrStartCalls || 0) + 1;
       return {
         ok: fetchPlan.asrOk !== false,
         status: fetchPlan.asrOk === false ? 500 : 200,
@@ -2373,7 +2374,7 @@ test('createSubtitleController keeps translation node and wires inactive when in
       selectedLanDoc: '',
       items: [],
     };
-    await controller.loadSubtitles('sess-1');
+    await controller.loadSubtitles('sess-1', { autoAsr: false });
     assert.equal(elements.lmtSourcePinText.textContent, '无原生字幕');
     assert.equal(elements.lmtNativeTrackList.children[0]?.textContent, '需登录使用原生字幕功能');
     assert.equal(elements.lmtNativeTrackList.children[0]?.classList.contains('is-bad'), true);
@@ -2399,7 +2400,7 @@ test('createSubtitleController keeps translation node and wires inactive when in
       selectedLanDoc: '',
       items: [],
     };
-    await controller.loadSubtitles('sess-1');
+    await controller.loadSubtitles('sess-1', { autoAsr: false });
     assert.equal(elements.lmtSourcePinText.textContent, '无原生字幕');
     assert.equal(elements.lmtNativeTrackList.children[0]?.textContent, '无');
     assert.equal(elements.lmtNativeTrackList.children[0]?.classList.contains('is-bad'), false);
@@ -2474,6 +2475,18 @@ test('createSubtitleController keeps translation node and wires inactive when in
     assertStatus(elements.lmtSourcePins, false, 'asr-empty source pins');
     assertStatus(elements.lmtTranslatePins, false, 'asr-empty translate pins');
     assertStatus(elements.lmtOutputPins, false, 'asr-empty output pins');
+
+    // 7. A video with no native track at all falls back to speech-to-text by itself, once per video
+    fetchPlan.subtitles = { ok: true, needLogin: true, hasCookie: false, tracks: [], selectedLan: null, selectedLanDoc: '', items: [] };
+    state.data = { sessionId: 'sess-2', bvid: 'BV1yy' };
+    fetchPlan.asrStartCalls = 0;
+    await controller.loadSubtitles('sess-2');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(fetchPlan.asrStartCalls, 1);
+    assert.equal(elements.lmtSourcePinText.textContent, '未识别到语音');
+    await controller.loadSubtitles('sess-2', { refresh: true });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(fetchPlan.asrStartCalls, 1, 'does not restart ASR for the same video');
   } finally {
     controller.resetSubtitles();
     globalThis.document = prevDocument;

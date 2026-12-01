@@ -67,6 +67,39 @@ if (fs.existsSync(llamaScope)) {
   }
 }
 
+step('Removing llama.cpp binaries for other platforms');
+if (fs.existsSync(llamaScope)) {
+  const prefix = { linux: 'linux', win32: 'win', darwin: 'mac' }[process.platform] || process.platform;
+  const own = `${prefix}-${process.arch}`;
+  for (const entry of fs.readdirSync(llamaScope)) {
+    if (entry === own || entry.startsWith(`${own}-`)) continue;
+    fs.rmSync(path.join(llamaScope, entry), { recursive: true, force: true });
+    console.log(`  removed @node-llama-cpp/${entry}`);
+  }
+}
+
+step('Removing files that are only needed to build llama.cpp from source');
+// The app never compiles llama.cpp (getLlama uses build: "never"); this is a 36 MB git bundle of its sources.
+const llamaSource = path.join(appDir, 'node_modules', 'node-llama-cpp', 'llama', 'gitRelease.bundle');
+if (fs.existsSync(llamaSource)) {
+  fs.rmSync(llamaSource, { force: true });
+  console.log('  removed node-llama-cpp/llama/gitRelease.bundle');
+}
+
+step('Trimming dash.js to the single file the server serves');
+// src/server.js serves only dist/modern/umd/dash.all.min.js; the rest of the package is ~130 MB of other builds and maps.
+const dashDir = path.join(appDir, 'node_modules', 'dashjs');
+const dashKeep = path.join('dist', 'modern', 'umd', 'dash.all.min.js');
+if (fs.existsSync(path.join(dashDir, dashKeep))) {
+  const kept = fs.readFileSync(path.join(dashDir, dashKeep));
+  for (const name of fs.readdirSync(dashDir)) {
+    if (!/^(package\.json|LICENSE.*)$/i.test(name)) fs.rmSync(path.join(dashDir, name), { recursive: true, force: true });
+  }
+  fs.mkdirSync(path.dirname(path.join(dashDir, dashKeep)), { recursive: true });
+  fs.writeFileSync(path.join(dashDir, dashKeep), kept);
+  console.log('  kept dashjs/' + dashKeep.replace(/\\/g, '/'));
+}
+
 step('Bundling Node.js runtime');
 const runtimeDir = path.join(appDir, 'runtime');
 fs.mkdirSync(runtimeDir, { recursive: true });
