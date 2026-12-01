@@ -2,24 +2,37 @@
 
 [English](./README.md) | [简体中文](./README.zh-CN.md)
 
-A local web player for [Bilibili](https://www.bilibili.com) that **translates titles, danmaku (bullet comments), comments and subtitles for you**, so you can browse and watch Bilibili in your own language.
+## Why this exists
 
-Translation prefers Bilibili's own localized text where it exists and fills the gaps with a small AI model that runs **on your own computer**. By default, nothing you watch is sent to a translation service.
+If you don't read Chinese, Bilibili's international site is hard to use:
+
+- **Most videos only have Chinese subtitles**, and many have none at all.
+- **Covers are full of Chinese lettering**, so you can't tell what a video is about before you open it.
+- **The website is heavy.** It loads a lot, and it is slow on many connections and older computers.
+
+Bili AutoTrans is a small player that runs on your own computer and fixes those three things:
+
+- **Subtitles in your language.** It translates the Chinese subtitles with a small AI model that runs locally. If a video has no subtitles, it listens to the audio, writes them out with speech recognition, and translates those too.
+- **Covers you can read.** It finds the Chinese text printed on a cover and puts a translation on top of it. Choose whether every cover is translated, or only the one under your pointer.
+- **A light, quick page.** The front end is plain HTML and JavaScript with no framework, so the home page, search and player open quickly.
+
+Titles, descriptions, comments and danmaku (bullet comments) use Bilibili's own translations for the language you pick, so there is nothing extra to run for those.
+
+Translation, speech recognition and cover reading all happen **on your computer**. By default, nothing you watch is sent to a translation service.
 
 > **Unofficial project.** Not affiliated with, endorsed by, or connected to Bilibili or the PipePipe project. See [Disclaimer](#disclaimer).
 
 ## Features
 
-- **Player** with DASH playback (`dash.js`), up to 1080p without logging in, home recommendations, rankings, related videos and search.
+- **Subtitle translation** from Chinese into any of 23 interface languages, with bilingual display, jump-to-time and `.vtt` export. It uses the local model [Index-Translate-2B](https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF), and translated results are cached on disk so repeats are instant.
+- **Speech-to-text for videos without subtitles**, running locally (SenseVoice + Silero VAD through `sherpa-onnx`). The result is translated like any other subtitle.
+- **Cover translation.** PaddleOCR reads the lettering in your browser and the same local model translates it. See [Translating the text on covers](#translating-the-text-on-covers).
+- **Titles, descriptions, comments and danmaku** shown in your language through Bilibili's own localized responses.
+- **Player** with DASH playback (`dash.js`), up to 1080p without logging in, home recommendations, custom home tabs (a ranking or a keyword search, with your own filters), rankings, related videos and search.
 - **Danmaku** rendered over the video and kept in sync with playback, speed changes and seeking.
 - **Comments** with replies, sorting and image previews.
-- **Translation in 23 interface languages**, covering titles, descriptions, comments, danmaku and subtitles:
-  - uses Bilibili's official localized responses first, at no extra cost;
-  - fills in what is left (untranslated titles, comments, danmaku, or languages Bilibili does not serve) with the local model [Index-Translate-2B](https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF);
-  - translated results are cached on disk, so repeats are instant.
-- **Subtitles** with bilingual display, jump-to-time, and `.vtt` export.
-- **Speech-to-text** for videos that have no subtitles, running locally (SenseVoice + Silero VAD through `sherpa-onnx`). Translated like any other subtitle.
 - **Bilibili login** by QR code, or by importing the login from your browser (Firefox and Chromium-based browsers), which unlocks higher quality and AI subtitles.
+- **Models on demand.** Open **Models** to install, remove, or install everything at once. Nothing large is downloaded until you ask for it.
 
 ## Download
 
