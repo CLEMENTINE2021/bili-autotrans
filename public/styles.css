@@ -1268,8 +1268,17 @@ body[data-cover-mode='off'] .cover-tr {
   display: none;
 }
 
-body[data-cover-display='always'] .cover-tr,
-.cover-tr-host:hover .cover-tr {
+/* "All covers": the translation is always on and steps aside while the pointer is on the cover. */
+body[data-cover-mode='all'] .cover-tr {
+  opacity: 1;
+}
+
+body[data-cover-mode='all'] .cover-tr-host:hover .cover-tr {
+  opacity: 0;
+}
+
+/* "On hover": the translation shows only while the pointer is on the cover. */
+body[data-cover-mode='hover'] .cover-tr-host:hover .cover-tr {
   opacity: 1;
 }
 

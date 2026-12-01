@@ -164,10 +164,11 @@ test('layoutBlock never makes a word wider than the cover', () => {
   assert.ok(out.fontSize * 12 <= cover.width * 0.94 + 1e-6, `font ${out.fontSize}`);
 });
 
-test('normalizeCoverSettings falls back to hover / hover for anything unknown', () => {
-  assert.deepEqual(normalizeCoverSettings(null), { mode: 'hover', display: 'hover' });
-  assert.deepEqual(normalizeCoverSettings({ mode: 'all', display: 'always' }), { mode: 'all', display: 'always' });
-  assert.deepEqual(normalizeCoverSettings({ mode: 'x', display: 7 }), { mode: 'hover', display: 'hover' });
+test('normalizeCoverSettings falls back to "hover" for anything unknown and drops old keys', () => {
+  assert.deepEqual(normalizeCoverSettings(null), { mode: 'hover' });
+  assert.deepEqual(normalizeCoverSettings({ mode: 'all', display: 'always' }), { mode: 'all' });
+  assert.deepEqual(normalizeCoverSettings({ mode: 'off' }), { mode: 'off' });
+  assert.deepEqual(normalizeCoverSettings({ mode: 'x' }), { mode: 'hover' });
 });
 
 function fakeElement() {
@@ -207,7 +208,7 @@ test('cover translator reads a cover once, reports a missing model once, and ski
     },
     getTargetLang: () => lang,
     onMissingModel: (category) => missing.push(category),
-    settings: { mode: 'hover', display: 'hover' },
+    settings: { mode: 'hover' },
     root: { dataset: {} },
     setTimer: (fn) => {
       timers.push(fn);

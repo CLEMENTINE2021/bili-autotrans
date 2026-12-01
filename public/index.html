@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bili AutoTrans</title>
-  <link rel="stylesheet" href="/styles.css?v=65" />
+  <link rel="stylesheet" href="/styles.css?v=66" />
 </head>
 <body>
   <div class="aurora" aria-hidden="true"></div>
@@ -38,25 +38,26 @@
             data-i18n="settings.other"
           >其他设置</button>
           <div id="otherSettingsPop" class="hud-pop hud-pop-down other-settings-pop">
-            <div class="hud-pop-section">
-              <div class="hud-pop-label other-settings-title" data-i18n="coverTr.title">封面设置</div>
+            <div class="hud-page" data-hud-page="main">
+              <div class="hud-pop-section">
+                <button type="button" class="hud-opt hud-opt-nav" data-hud-goto="cover">
+                  <span data-i18n="coverTr.title">封面设置</span><span class="hud-opt-hint" id="coverSettingsHint"></span>
+                </button>
+              </div>
             </div>
-            <div class="hud-pop-section" data-mirror="coverModeSelect" data-keep-trigger>
-              <div class="hud-pop-label" data-i18n="coverTr.modeLabel">翻译时机</div>
-              <div class="hud-opt-list" role="listbox" aria-label="封面翻译" data-i18n-aria-label="coverTr.modeAria"></div>
-            </div>
-            <div class="hud-pop-section" data-mirror="coverDisplaySelect" data-keep-trigger>
-              <div class="hud-pop-label" data-i18n="coverTr.displayLabel">译文显示</div>
-              <div class="hud-opt-list" role="listbox" aria-label="封面译文显示方式" data-i18n-aria-label="coverTr.displayAria"></div>
+            <div class="hud-page hidden" data-hud-page="cover">
+              <div class="hud-pop-section">
+                <button type="button" class="hud-opt hud-opt-back" data-hud-goto="main" data-i18n="coverTr.back">‹ 封面设置</button>
+              </div>
+              <div class="hud-pop-section" data-mirror="coverModeSelect" data-keep-trigger>
+                <div class="hud-pop-label" data-i18n="coverTr.modeLabel">翻译时机</div>
+                <div class="hud-opt-list" role="listbox" aria-label="封面翻译" data-i18n-aria-label="coverTr.modeAria"></div>
+              </div>
             </div>
             <select id="coverModeSelect" hidden aria-hidden="true">
               <option value="off" data-i18n="coverTr.modeOff">关</option>
               <option value="hover" data-i18n="coverTr.modeHover">悬停时翻译</option>
               <option value="all" data-i18n="coverTr.modeAll">全部翻译</option>
-            </select>
-            <select id="coverDisplaySelect" hidden aria-hidden="true">
-              <option value="hover" data-i18n="coverTr.displayHover">悬停时显示</option>
-              <option value="always" data-i18n="coverTr.displayAlways">直接显示</option>
             </select>
           </div>
         </div>
@@ -824,6 +825,6 @@
   </div>
 
   <script src="/vendor/dash.all.min.js"></script>
-  <script type="module" src="/app.js?v=82"></script>
+  <script type="module" src="/app.js?v=84"></script>
 </body>
 </html>

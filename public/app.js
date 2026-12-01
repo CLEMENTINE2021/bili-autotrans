@@ -25,7 +25,7 @@ import {
   createCoverTranslator,
   createVisibilityObserver,
   loadCoverSettings,
-} from './coverTranslate.js?v=5';
+} from './coverTranslate.js?v=6';
 
 const PREFS_KEY = 'pipepipe_bili_danmaku_v1';
 const CODEC_RANK = { avc: 3, av1: 2, vp9: 2, hevc: 1 };
@@ -110,7 +110,6 @@ const elements = {
   searchSummary: $('searchSummary'),
   clearSearchBtn: $('clearSearchBtn'),
   coverModeSelect: $('coverModeSelect'),
-  coverDisplaySelect: $('coverDisplaySelect'),
   searchOrderSelect: $('searchOrderSelect'),
   searchDurationSelect: $('searchDurationSelect'),
   feedError: $('feedError'),
@@ -313,12 +312,16 @@ const coverTranslator = createCoverTranslator({
   observeVisible: createVisibilityObserver,
 });
 elements.coverModeSelect.value = coverTranslator.getSettings().mode;
-elements.coverDisplaySelect.value = coverTranslator.getSettings().display;
+// The first page of "Other settings" shows the current cover choice next to its entry.
+function syncCoverSettingsHint() {
+  const hint = $('coverSettingsHint');
+  const option = elements.coverModeSelect.options[elements.coverModeSelect.selectedIndex];
+  if (hint && option) hint.textContent = option.textContent;
+}
+syncCoverSettingsHint();
 elements.coverModeSelect.addEventListener('change', () => {
   coverTranslator.setSettings({ mode: elements.coverModeSelect.value });
-});
-elements.coverDisplaySelect.addEventListener('change', () => {
-  coverTranslator.setSettings({ display: elements.coverDisplaySelect.value });
+  syncCoverSettingsHint();
 });
 
 const danmakuRenderer = new DanmakuRenderer(elements.danmakuLayer, elements.videoPlayer);
@@ -391,6 +394,9 @@ function closeHeaderPopMenus() {
   for (const menu of elements.headerPopMenus) {
     menu.classList.remove('open');
     menu.querySelector('.header-pop-trigger')?.setAttribute('aria-expanded', 'false');
+    // A menu with sub-pages reopens on its first page.
+    const pop = menu.querySelector('.hud-pop');
+    if (pop?.querySelector('[data-hud-page]')) showHudPage(pop, 'main');
   }
 }
 
@@ -2085,6 +2091,7 @@ function refreshSearchSummary() {
 
 function applyUiLanguage() {
   renderLanguageSelect();
+  syncCoverSettingsHint();
   refreshSearchSummary();
   if (lastFeedErrorState?.key && !elements.feedError.classList.contains('hidden')) {
     showListError(t(lastFeedErrorState.key));

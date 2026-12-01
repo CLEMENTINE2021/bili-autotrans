@@ -1,9 +1,11 @@
 /**
  * Translates the text printed on video covers.
  *
- *   mode     'off' | 'hover' (translate a cover when the pointer rests on it) | 'all' (translate every cover
- *            that scrolls into view)
- *   display  'hover' (show the translation only while the pointer is on the cover) | 'always'
+ *   mode 'off'
+ *        'hover'  a cover is read and translated when the pointer rests on it; the translation is shown only
+ *                 while the pointer is there
+ *        'all'    every cover is translated as it scrolls into view; the translation is shown all the time and
+ *                 hidden while the pointer is on the cover, so the original lettering can be seen
  *
  * Reading the text is done by the OCR worker (coverOcr.js), translating it by the local translation model.
  * Neither runs unless the matching model is installed; the first time one is missing, `onMissingModel` is
@@ -14,8 +16,7 @@ import { needsResidualTranslation } from './langDetect.js?v=5';
 
 export const COVER_SETTINGS_KEY = 'biliAutoTrans.coverTranslate';
 export const COVER_MODES = ['off', 'hover', 'all'];
-export const COVER_DISPLAYS = ['hover', 'always'];
-const DEFAULT_SETTINGS = { mode: 'hover', display: 'hover' };
+const DEFAULT_SETTINGS = { mode: 'hover' };
 const HOVER_DELAY_MS = 250;
 const MAX_CACHED_RESULTS = 300;
 
@@ -23,7 +24,6 @@ export function normalizeCoverSettings(raw) {
   const value = raw && typeof raw === 'object' ? raw : {};
   return {
     mode: COVER_MODES.includes(value.mode) ? value.mode : DEFAULT_SETTINGS.mode,
-    display: COVER_DISPLAYS.includes(value.display) ? value.display : DEFAULT_SETTINGS.display,
   };
 }
 
@@ -150,7 +150,6 @@ export function createCoverTranslator({
   function applyRootState() {
     if (!root) return;
     root.dataset.coverMode = current.mode;
-    root.dataset.coverDisplay = current.display;
   }
 
   /** Off, or the site language is Chinese (Chinese lettering on a cover needs no translation). */
