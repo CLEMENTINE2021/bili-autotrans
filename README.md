@@ -38,9 +38,7 @@ Two things are worth doing right after the first launch:
 - **Subtitle translation** from Chinese into any of 23 interface languages, with bilingual display, jump-to-time and `.vtt` export. It uses the local model [Index-Translate-2B](https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF), and translated results are cached on disk so repeats are instant.
 - **Speech-to-text for videos without subtitles**, running locally (SenseVoice + Silero VAD through `sherpa-onnx`). The result is translated like any other subtitle.
 
-<img width="433" height="455" alt="Screenshot_2026-12-01_23-57-48" src="https://github.com/user-attachments/assets/c4564d51-d203-48d1-9abe-ba085aab6fe2" />
-
-<img width="459" height="433" alt="Screenshot_2026-12-01_23-57-50" src="https://github.com/user-attachments/assets/cc5ff657-0f99-4eff-bcc7-5c225e2274ee" />
+<img width="433" height="455" alt="Screenshot_2026-12-01_23-57-48" src="https://github.com/user-attachments/assets/c4564d51-d203-48d1-9abe-ba085aab6fe2" /><img width="459" height="433" alt="Screenshot_2026-12-01_23-57-50" src="https://github.com/user-attachments/assets/cc5ff657-0f99-4eff-bcc7-5c225e2274ee" />
 
 - **Cover translation.** PaddleOCR reads the lettering in your browser and the same local model translates it. See [Translating the text on covers](#translating-the-text-on-covers).
 - **Titles, descriptions, comments and danmaku** shown in your language through Bilibili's own localized responses.
