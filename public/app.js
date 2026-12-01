@@ -14,7 +14,7 @@ import {
   getBilibiliUrlLabel,
   TARGET_LANGUAGES,
 } from './langDetect.js?v=5';
-import { createModelsController } from './modelsUi.js?v=2';
+import { createModelsController } from './modelsUi.js?v=3';
 import { createSystemNotices } from './systemNotices.js?v=1';
 import { createSubtitleController } from './subtitleUi.js?v=36';
 import { createFeedTabsUi } from './feedTabsUi.js?v=1';
@@ -75,6 +75,7 @@ const elements = {
   siteLangSelect: $('siteLangSelect'),
   headerPopMenus: document.querySelectorAll('.header-pop-menu'),
   translatorModelStatus: $('translatorModelStatus'),
+  modelRecommend: $('modelRecommend'),
   modelManagerBtn: $('modelManagerBtn'),
   modelManagerBtnText: $('modelManagerBtnText'),
   modelModal: $('modelModal'),

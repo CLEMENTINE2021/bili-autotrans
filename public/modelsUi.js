@@ -26,6 +26,7 @@ export function createModelsController({ elements, t, onModelInstalled, onModels
   let pollTimer = null;
   let busyIds = new Set();
   let lastInstalled = new Map();
+  let installQueue = [];
 
   function isModalOpen() {
     return Boolean(elements.modelModal && !elements.modelModal.classList.contains('hidden'));
@@ -127,8 +128,61 @@ export function createModelsController({ elements, t, onModelInstalled, onModels
     return row;
   }
 
+  function pendingModels() {
+    return allModels().filter((m) => m.managed && !m.installed && m.state !== 'downloading');
+  }
+
+  function renderRecommend() {
+    const box = elements.modelRecommend;
+    if (!box) return;
+    const pending = pendingModels();
+    const queued = installQueue.length;
+    const managed = allModels().filter((m) => m.managed);
+    box.replaceChildren();
+    if (managed.length === 0) {
+      box.classList.add('hidden');
+      return;
+    }
+    box.classList.remove('hidden');
+    const text = document.createElement('div');
+    text.className = 'model-recommend-text';
+    if (pending.length === 0 && !anyDownloading() && queued === 0) {
+      text.textContent = t('models.allInstalled');
+      box.append(text);
+      return;
+    }
+    text.textContent = queued > 0 || anyDownloading() ? t('models.installingAll', { count: queued }) : t('models.recommend');
+    box.append(text);
+    if (queued === 0 && !anyDownloading()) {
+      const size = formatBytes(pending.reduce((sum, m) => sum + (Number(m.sizeBytes) || 0), 0));
+      box.append(makeButton(t('models.installAll', { count: pending.length, size }), 'btn btn-primary', installAll));
+    }
+  }
+
+  /** Installs every missing model, one after another (the GPU step reloads the translation model). */
+  function installAll() {
+    showError('');
+    installQueue = pendingModels().map((m) => m.id);
+    advanceQueue();
+  }
+
+  function advanceQueue() {
+    if (installQueue.length === 0 || anyDownloading()) return;
+    const id = installQueue.shift();
+    const model = allModels().find((m) => m.id === id);
+    if (!model || model.installed) {
+      advanceQueue();
+      return;
+    }
+    runAction('install', model).then(() => {
+      // A failed install is recorded on the model; carry on with the rest.
+      advanceQueue();
+    });
+  }
+
   function render() {
     renderHeaderButton();
+    renderRecommend();
     if (!elements.modelList) return;
     const sections = categories.map((category) => {
       const section = document.createElement('section');
@@ -169,6 +223,7 @@ export function createModelsController({ elements, t, onModelInstalled, onModels
     }
     if (changed) onModelsChanged?.();
     schedulePoll();
+    if (installQueue.length > 0 && !anyDownloading() && busyIds.size === 0) advanceQueue();
   }
 
   function schedulePoll() {
@@ -192,6 +247,7 @@ export function createModelsController({ elements, t, onModelInstalled, onModels
 
   async function runAction(action, model) {
     showError('');
+    if (action === 'cancel') installQueue = [];
     busyIds.add(model.id);
     render();
     try {

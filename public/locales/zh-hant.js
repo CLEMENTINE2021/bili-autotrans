@@ -406,4 +406,8 @@ export default {
   'coverTr.title': '封面設定',
   'coverTr.modeLabel': '翻譯時機',
   'coverTr.back': '‹ 封面設定',
+  'models.recommend': '建議安裝全部模型，這樣語音辨識、字幕翻譯、封面翻譯和 GPU 加速都能直接使用。',
+  'models.installAll': '全部安裝（{count} 個，約 {size}）',
+  'models.installingAll': '正在依序安裝全部模型，剩餘 {count} 個',
+  'models.allInstalled': '已安裝全部模型。',
 };

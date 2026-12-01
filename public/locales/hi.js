@@ -406,4 +406,8 @@ export default {
   'coverTr.title': 'Cover settings',
   'coverTr.modeLabel': 'When to translate',
   'coverTr.back': '‹ Cover settings',
+  'models.recommend': 'We recommend installing all models so speech recognition, subtitle translation, cover translation and GPU acceleration work out of the box.',
+  'models.installAll': 'Install all missing models ({count}, about {size})',
+  'models.installingAll': 'Installing all models one by one, {count} left',
+  'models.allInstalled': 'All models are installed.',
 };
