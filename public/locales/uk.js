@@ -372,5 +372,7 @@ export default {
   'models.actionFailed': 'Не вдалося виконати дію',
   'models.translateMissingPill': 'Модель перекладу не встановлено · Встановити',
   'subtitle.asrModelMissing': 'Спершу встановіть модель розпізнавання мовлення',
+  'subtitle.asrLoginHint': 'Ви не ввійшли в акаунт, використовується локальне розпізнавання мовлення. Увійдіть, щоб отримувати вбудовані субтитри: це точніше й економить ресурси.',
+  'subtitle.systemNoticeTag': 'Система',
   'subtitle.asrInstallModel': 'Встановити модель',
 };

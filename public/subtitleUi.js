@@ -47,6 +47,24 @@ export function createSubtitleController({
   let usingAsrSubtitles = false;
   // Session for which we already fell back to speech-to-text; the user may switch back without being overridden.
   let autoAsrSessionId = '';
+  let systemNoticeTimer = null;
+
+  /** Shows a short notice from the app (not from the video) above the subtitle cues. */
+  function showSystemNotice(text, durationMs = 3000) {
+    const box = elements.subtitleSystemNotice;
+    if (!box) return;
+    if (elements.subtitleSystemNoticeText) elements.subtitleSystemNoticeText.textContent = text;
+    box.classList.remove('hidden');
+    clearTimeout(systemNoticeTimer);
+    systemNoticeTimer = setTimeout(hideSystemNotice, durationMs);
+    systemNoticeTimer?.unref?.();
+  }
+
+  function hideSystemNotice() {
+    clearTimeout(systemNoticeTimer);
+    systemNoticeTimer = null;
+    elements.subtitleSystemNotice?.classList.add('hidden');
+  }
   let wireRafId = 0;
 
   const renderer = new SubtitleRenderer(elements.subtitleOverlay, elements.videoPlayer, {
@@ -794,6 +812,7 @@ export function createSubtitleController({
   }
 
   function resetSubtitles() {
+    hideSystemNotice();
     loadGeneration += 1;
     stopAsrPolling();
     cancelServerAsrIfRunning();
@@ -1058,6 +1077,7 @@ export function createSubtitleController({
       if (autoAsr && activeTracks.length === 0 && !manual && autoAsrSessionId !== sessionId) {
         autoAsrSessionId = sessionId;
         switchToAsrMode();
+        if (!isSiteLoggedIn()) showSystemNotice(t('subtitle.asrLoginHint'));
       }
     } catch (err) {
       if (gen !== loadGeneration) return;

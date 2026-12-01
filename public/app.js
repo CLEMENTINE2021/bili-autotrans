@@ -16,7 +16,7 @@ import {
   TARGET_LANGUAGES,
 } from './langDetect.js?v=5';
 import { createModelsController } from './modelsUi.js?v=2';
-import { createSubtitleController } from './subtitleUi.js?v=31';
+import { createSubtitleController } from './subtitleUi.js?v=33';
 
 const HISTORY_KEY = 'pipepipe_bili_history_v1';
 const PREFS_KEY = 'pipepipe_bili_danmaku_v1';
@@ -183,6 +183,8 @@ const elements = {
   lmtNativeTrackEmpty: $('lmtNativeTrackEmpty'),
   lmtAsrSection: $('lmtAsrSection'),
   lmtAsrDetailLabel: $('lmtAsrDetailLabel'),
+  subtitleSystemNotice: $('subtitleSystemNotice'),
+  subtitleSystemNoticeText: $('subtitleSystemNoticeText'),
   lmtAsrRetryBtn: $('lmtAsrRetryBtn'),
   lmtSubtitleEnableBtn: $('lmtSubtitleEnableBtn'),
   lmtTranslateToggleBtn: $('lmtTranslateToggleBtn'),

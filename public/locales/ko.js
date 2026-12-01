@@ -372,5 +372,7 @@ export default {
   'models.actionFailed': '작업 실패',
   'models.translateMissingPill': '번역 모델 미설치 · 설치하기',
   'subtitle.asrModelMissing': '먼저 음성 인식 모델을 설치하세요',
+  'subtitle.asrLoginHint': '로그인하지 않아 로컬 음성 인식을 사용 중입니다. 로그인하면 원본 자막을 받아 정확도를 높이고 자원을 절약할 수 있습니다.',
+  'subtitle.systemNoticeTag': '시스템',
   'subtitle.asrInstallModel': '모델 설치',
 };

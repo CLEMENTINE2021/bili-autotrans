@@ -372,5 +372,7 @@ export default {
   'models.actionFailed': 'Не удалось выполнить действие',
   'models.translateMissingPill': 'Модель перевода не установлена · Установить',
   'subtitle.asrModelMissing': 'Сначала установите модель распознавания речи',
+  'subtitle.asrLoginHint': 'Вы не вошли в аккаунт, используется локальное распознавание речи. Войдите, чтобы получать встроенные субтитры: это точнее и экономит ресурсы.',
+  'subtitle.systemNoticeTag': 'Система',
   'subtitle.asrInstallModel': 'Установить модель',
 };

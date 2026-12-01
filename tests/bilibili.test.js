@@ -2310,6 +2310,8 @@ test('createSubtitleController keeps translation node and wires inactive when in
     lmtNativeTrackList: makeEl('div'),
     lmtAsrSection: makeEl('div', ['hidden']),
     lmtAsrDetailLabel: makeEl('div'),
+    subtitleSystemNotice: makeEl('div', ['hidden']),
+    subtitleSystemNoticeText: makeEl('span'),
     lmtAsrRetryBtn: makeEl('button', ['hidden']),
     lmtSubtitleEnableBtn: makeSwitch(),
     lmtTranslateToggleBtn: makeSwitch(),
@@ -2478,15 +2480,21 @@ test('createSubtitleController keeps translation node and wires inactive when in
 
     // 7. A video with no native track at all falls back to speech-to-text by itself, once per video
     fetchPlan.subtitles = { ok: true, needLogin: true, hasCookie: false, tracks: [], selectedLan: null, selectedLanDoc: '', items: [] };
+    controller.setSiteLoginStatus(false);
+    state.siteLoggedIn = false;
     state.data = { sessionId: 'sess-2', bvid: 'BV1yy' };
     fetchPlan.asrStartCalls = 0;
     await controller.loadSubtitles('sess-2');
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(fetchPlan.asrStartCalls, 1);
     assert.equal(elements.lmtSourcePinText.textContent, '未识别到语音');
+    assert.equal(elements.subtitleSystemNotice.classList.contains('hidden'), false, 'system notice shown while signed out');
+    assert.match(elements.subtitleSystemNoticeText.textContent, /本地语音识别/);
     await controller.loadSubtitles('sess-2', { refresh: true });
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(fetchPlan.asrStartCalls, 1, 'does not restart ASR for the same video');
+    controller.resetSubtitles();
+    assert.equal(elements.subtitleSystemNotice.classList.contains('hidden'), true, 'reset hides the system notice');
   } finally {
     controller.resetSubtitles();
     globalThis.document = prevDocument;

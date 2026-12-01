@@ -372,5 +372,7 @@ export default {
   'models.actionFailed': 'Actie mislukt',
   'models.translateMissingPill': 'Vertaalmodel niet geïnstalleerd · Installeren',
   'subtitle.asrModelMissing': 'Installeer eerst het spraakherkenningsmodel',
+  'subtitle.asrLoginHint': 'Niet ingelogd, lokale spraakherkenning wordt gebruikt. Log in om de originele ondertitels te krijgen: nauwkeuriger en minder belastend.',
+  'subtitle.systemNoticeTag': 'Systeem',
   'subtitle.asrInstallModel': 'Model installeren',
 };

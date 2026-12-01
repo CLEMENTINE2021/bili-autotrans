@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bili AutoTrans</title>
-  <link rel="stylesheet" href="/styles.css?v=53" />
+  <link rel="stylesheet" href="/styles.css?v=55" />
 </head>
 <body>
   <div class="aurora" aria-hidden="true"></div>
@@ -172,7 +172,13 @@
               <div class="video-stage" id="videoStage">
                 <video id="videoPlayer" playsinline></video>
                 <div id="danmakuLayer" class="danmaku-layer" aria-hidden="true"></div>
-                <div id="subtitleOverlay" class="subtitle-overlay hidden" aria-live="polite"></div>
+                <div class="subtitle-stack">
+                  <div id="subtitleSystemNotice" class="subtitle-system-notice hidden" role="status" aria-live="polite">
+                    <span class="subtitle-system-notice-tag" data-i18n="subtitle.systemNoticeTag">系统提示</span>
+                    <span id="subtitleSystemNoticeText" class="subtitle-system-notice-text"></span>
+                  </div>
+                  <div id="subtitleOverlay" class="subtitle-overlay hidden" aria-live="polite"></div>
+                </div>
                 <div id="playerOverlay" class="player-overlay hidden">
                   <div class="spinner"></div>
                   <span id="overlayMessage" data-i18n="player.loadingOverlay">正在加载…</span>
@@ -739,6 +745,6 @@
   </div>
 
   <script src="/vendor/dash.all.min.js"></script>
-  <script type="module" src="/app.js?v=68"></script>
+  <script type="module" src="/app.js?v=70"></script>
 </body>
 </html>

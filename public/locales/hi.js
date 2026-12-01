@@ -372,5 +372,7 @@ export default {
   'models.actionFailed': 'कार्रवाई विफल',
   'models.translateMissingPill': 'अनुवाद मॉडल इंस्टॉल नहीं · इंस्टॉल करें',
   'subtitle.asrModelMissing': 'पहले स्पीच रिकग्निशन मॉडल इंस्टॉल करें',
+  'subtitle.asrLoginHint': 'लॉग इन नहीं है, इसलिए स्थानीय वाक् पहचान का उपयोग हो रहा है। लॉग इन करने पर मूल उपशीर्षक मिलते हैं: अधिक सटीक और कम संसाधन खर्च।',
+  'subtitle.systemNoticeTag': 'सिस्टम',
   'subtitle.asrInstallModel': 'मॉडल इंस्टॉल करें',
 };

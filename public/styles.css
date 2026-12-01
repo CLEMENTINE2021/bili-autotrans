@@ -1220,7 +1220,7 @@ summary:focus-visible {
 
 /* Subtitle overlay */
 
-.subtitle-overlay {
+.subtitle-stack {
   position: absolute;
   left: 5%;
   right: 5%;
@@ -1229,15 +1229,50 @@ summary:focus-visible {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  text-align: center;
+  gap: 6px;
   pointer-events: none;
   transition: bottom 0.2s ease;
 }
 
-.video-stage.hud-hidden .subtitle-overlay { bottom: 18px; }
-.video-stage:fullscreen .subtitle-overlay { bottom: 72px; }
-.video-stage:fullscreen.hud-hidden .subtitle-overlay { bottom: 24px; }
+.video-stage.hud-hidden .subtitle-stack { bottom: 18px; }
+.video-stage:fullscreen .subtitle-stack { bottom: 72px; }
+.video-stage:fullscreen.hud-hidden .subtitle-stack { bottom: 24px; }
+
+.subtitle-overlay {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Notice issued by the app itself (not part of the video's subtitles); sits above the cues so it never covers them. */
+.subtitle-system-notice {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: min(92%, 760px);
+  padding: 4px 10px;
+  border: 1px solid #ff9f1a;
+  border-radius: 6px;
+  background: rgba(20, 12, 0, 0.78);
+  color: #ffa733;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.subtitle-system-notice-tag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #ff9f1a;
+  color: #1a0f00;
+  font-weight: 700;
+  font-size: 0.72rem;
+}
 
 .subtitle-cue-box {
   display: inline-flex;

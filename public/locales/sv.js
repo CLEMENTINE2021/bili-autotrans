@@ -372,5 +372,7 @@ export default {
   'models.actionFailed': 'Åtgärden misslyckades',
   'models.translateMissingPill': 'Översättningsmodell saknas · Installera',
   'subtitle.asrModelMissing': 'Installera taligenkänningsmodellen först',
+  'subtitle.asrLoginHint': 'Inte inloggad, lokal taligenkänning används. Logga in för att få originalundertexter: mer exakt och mindre resurskrävande.',
+  'subtitle.systemNoticeTag': 'System',
   'subtitle.asrInstallModel': 'Installera modell',
 };
