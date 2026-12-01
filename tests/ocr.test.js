@@ -147,6 +147,23 @@ test('layoutBlock wraps on word boundaries, stays readable and stays inside the 
   assert.ok(edge.cx > 0 && edge.cy > 0, 'the centre is pushed in from the corner');
 });
 
+test('layoutBlock keeps lettering readable on a small thumbnail', () => {
+  const box = { x0: 40, y0: 40, x1: 200, y1: 80 };
+  const large = layoutBlock('Hello', box, { width: 640, height: 360, displayWidth: 245 });
+  const small = layoutBlock('Hello', box, { width: 640, height: 360, displayWidth: 120 });
+  // 9 screen px at 120 px wide is 48 cover px; at 245 px wide it is only 23.5.
+  assert.ok(small.fontSize >= 48 - 1e-6, `small font ${small.fontSize}`);
+  assert.ok(small.fontSize > large.fontSize);
+});
+
+test('layoutBlock never makes a word wider than the cover', () => {
+  const box = { x0: 10, y0: 10, x1: 80, y1: 40 };
+  const cover = { width: 640, height: 360, displayWidth: 60 };
+  const out = layoutBlock('Internationalization', box, cover);
+  assert.deepEqual(out.lines, ['Internationalization']);
+  assert.ok(out.fontSize * 12 <= cover.width * 0.94 + 1e-6, `font ${out.fontSize}`);
+});
+
 test('normalizeCoverSettings falls back to hover / hover for anything unknown', () => {
   assert.deepEqual(normalizeCoverSettings(null), { mode: 'hover', display: 'hover' });
   assert.deepEqual(normalizeCoverSettings({ mode: 'all', display: 'always' }), { mode: 'all', display: 'always' });

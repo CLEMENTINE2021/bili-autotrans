@@ -25,7 +25,7 @@ import {
   createCoverTranslator,
   createVisibilityObserver,
   loadCoverSettings,
-} from './coverTranslate.js?v=3';
+} from './coverTranslate.js?v=5';
 
 const HISTORY_KEY = 'pipepipe_bili_history_v1';
 const PREFS_KEY = 'pipepipe_bili_danmaku_v1';
@@ -674,8 +674,7 @@ function createVideoCard(item, { compact = false } = {}) {
 
   const thumb = createThumb(item.thumbnailUrl, item.duration);
   card.append(thumb, body);
-  // The small thumbnails of the "related" list are too small to carry a translation.
-  if (!compact) coverTranslator.attach(thumb, item.thumbnailUrl);
+  coverTranslator.attach(thumb, item.thumbnailUrl);
   card.addEventListener('click', () => openVideo(item.bvid));
 
   return card;
@@ -1639,7 +1638,10 @@ function mirrorSelectInto(section) {
   const select = $(section.dataset.mirror);
   const list = section.querySelector('.hud-opt-list');
   const closeOnPick = section.hasAttribute('data-close-on-pick');
-  const hostTrigger = section.closest('.header-pop-menu')?.querySelector('.header-pop-trigger');
+  // A menu that holds several lists (data-keep-trigger) keeps its own button label.
+  const hostTrigger = section.hasAttribute('data-keep-trigger')
+    ? null
+    : section.closest('.header-pop-menu')?.querySelector('.header-pop-trigger');
 
   // Update highlight in place. Rebuilding the buttons on every pick would detach
   // the clicked element mid-click, and the stage would treat it as a video click.

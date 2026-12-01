@@ -74,13 +74,18 @@ function wrapTokens(tokens, width, fontSize) {
  * @returns {{ lines: string[], fontSize: number, cx: number, cy: number }}
  */
 export function layoutBlock(text, box, cover, lineCount = 1) {
+  // `cover.displayWidth` is how wide the cover is drawn on screen; lettering is never smaller than 9 screen px.
+  const screenMin = cover.displayWidth > 0 ? (9 * cover.width) / cover.displayWidth : 0;
   const tokens = String(text).match(TOKEN) || [];
   const w = box.x1 - box.x0;
   const h = box.y1 - box.y0;
-  const minFont = Math.max(8, cover.width * 0.04);
-  // The original lettering's size is the height of one of its lines.
-  const maxFont = Math.max(minFont, (h / Math.max(1, lineCount)) * 0.9);
   const maxWidth = cover.width * 0.94;
+  // The largest size at which the longest word still fits on one line; a word is never cut.
+  const longestEm = Math.max(1, ...tokens.map(tokenWidth));
+  const widthCap = maxWidth / longestEm;
+  const minFont = Math.min(Math.max(8, cover.width * 0.04, screenMin), widthCap);
+  // The original lettering's size is the height of one of its lines.
+  const maxFont = Math.min(Math.max(minFont, (h / Math.max(1, lineCount)) * 0.9), widthCap);
   const coverHeight = cover.height * 0.92;
   const maxHeight = Math.min(coverHeight, Math.max(h * 1.4, minFont * LINE_HEIGHT * 2));
 
@@ -194,7 +199,12 @@ export function createCoverTranslator({
     layer.className = 'cover-tr';
     layer.setAttribute('aria-hidden', 'true');
     for (const block of result.blocks) {
-      const spot = layoutBlock(block.text, block.box, result, block.lineCount);
+      const spot = layoutBlock(
+        block.text,
+        block.box,
+        { width: result.width, height: result.height, displayWidth: el.clientWidth },
+        block.lineCount
+      );
       const node = document.createElement('div');
       node.className = 'cover-tr-block';
       node.textContent = spot.lines.join('\n');
@@ -253,6 +263,10 @@ export function createCoverTranslator({
   function attach(el, url) {
     if (!el || !url) return;
     detach(el);
+    // Cards that left the page (a new list, another video) must not pile up.
+    if (attached.size > 150) {
+      for (const old of [...attached.keys()]) if (old.isConnected === false) detach(old);
+    }
     attached.set(el, { url, state: 'idle', timer: null });
     el.classList.add('cover-tr-host');
     el.addEventListener('mouseenter', onEnter);
