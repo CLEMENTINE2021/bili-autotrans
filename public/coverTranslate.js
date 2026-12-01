@@ -39,7 +39,7 @@ const WIDE_CHAR = /[\u2e80-\u9fff\u3040-\u30ff\uac00-\ud7af\uff00-\uffef]/;
 const TOKEN = /[\u2e80-\u9fff\u3040-\u30ff\uac00-\ud7af\uff00-\uffef]|[^\s\u2e80-\u9fff\u3040-\u30ff\uac00-\ud7af\uff00-\uffef]+/g;
 const LATIN_EM = 0.6; // average advance of bold Latin lettering, in em
 const SPACE_EM = 0.3;
-const LINE_HEIGHT = 1.15;
+const LINE_HEIGHT = 1.25;
 
 function tokenWidth(token) {
   return WIDE_CHAR.test(token[0]) ? 1 : token.length * LATIN_EM;
@@ -74,8 +74,8 @@ function wrapTokens(tokens, width, fontSize) {
  * @returns {{ lines: string[], fontSize: number, cx: number, cy: number }}
  */
 export function layoutBlock(text, box, cover, lineCount = 1) {
-  // `cover.displayWidth` is how wide the cover is drawn on screen; lettering is never smaller than 9 screen px.
-  const screenMin = cover.displayWidth > 0 ? (9 * cover.width) / cover.displayWidth : 0;
+  // `cover.displayWidth` is how wide the cover is drawn on screen; lettering is never smaller than 12 screen px.
+  const screenMin = cover.displayWidth > 0 ? (12 * cover.width) / cover.displayWidth : 0;
   const tokens = String(text).match(TOKEN) || [];
   const w = box.x1 - box.x0;
   const h = box.y1 - box.y0;
@@ -83,9 +83,9 @@ export function layoutBlock(text, box, cover, lineCount = 1) {
   // The largest size at which the longest word still fits on one line; a word is never cut.
   const longestEm = Math.max(1, ...tokens.map(tokenWidth));
   const widthCap = maxWidth / longestEm;
-  const minFont = Math.min(Math.max(8, cover.width * 0.04, screenMin), widthCap);
+  const minFont = Math.min(Math.max(8, cover.width * 0.05, screenMin), widthCap);
   // The original lettering's size is the height of one of its lines.
-  const maxFont = Math.min(Math.max(minFont, (h / Math.max(1, lineCount)) * 0.9), widthCap);
+  const maxFont = Math.min(Math.max(minFont, (h / Math.max(1, lineCount)) * 1.0), widthCap);
   const coverHeight = cover.height * 0.92;
   const maxHeight = Math.min(coverHeight, Math.max(h * 1.4, minFont * LINE_HEIGHT * 2));
 
@@ -111,8 +111,8 @@ export function layoutBlock(text, box, cover, lineCount = 1) {
   }
 
   const widest = Math.max(...chosen.lines.map((line) => Array.from(line).reduce((sum, ch) => sum + tokenWidth(ch), 0)));
-  const blockWidth = Math.min(maxWidth, widest * chosen.fontSize + chosen.fontSize * 0.6);
-  const blockHeight = chosen.lines.length * chosen.fontSize * LINE_HEIGHT + chosen.fontSize * 0.3;
+  const blockWidth = Math.min(maxWidth, widest * chosen.fontSize + chosen.fontSize * 0.8);
+  const blockHeight = chosen.lines.length * chosen.fontSize * LINE_HEIGHT + chosen.fontSize * 0.4;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   return {
     lines: chosen.lines,

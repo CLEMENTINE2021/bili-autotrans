@@ -1288,14 +1288,19 @@ body[data-cover-mode='hover'] .cover-tr-host:hover .cover-tr {
   width: max-content;
   max-width: 94%;
   box-sizing: border-box;
-  padding: 0.15em 0.3em;
-  border-radius: 3px;
-  background: rgba(8, 8, 8, 0.8);
+  padding: 0.12em 0.4em;
+  border-radius: 0.2em;
+  /* Caption look used by video sites: white sans-serif on a dark box, with a soft shadow for edge clarity. */
+  background: rgba(8, 8, 8, 0.86);
   color: #fff;
-  font-weight: 600;
-  line-height: 1.15;
+  font-family: Roboto, 'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  text-shadow: 0 0 0.15em rgba(0, 0, 0, 0.9), 0 0.05em 0.1em rgba(0, 0, 0, 0.7);
   text-align: center;
   white-space: pre;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* The zoom on hover would shift the picture away from the translated lettering. */

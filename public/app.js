@@ -25,7 +25,7 @@ import {
   createCoverTranslator,
   createVisibilityObserver,
   loadCoverSettings,
-} from './coverTranslate.js?v=6';
+} from './coverTranslate.js?v=7';
 
 const PREFS_KEY = 'pipepipe_bili_danmaku_v1';
 const CODEC_RANK = { avc: 3, av1: 2, vp9: 2, hevc: 1 };

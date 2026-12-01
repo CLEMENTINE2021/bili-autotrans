@@ -131,7 +131,7 @@ test('layoutBlock wraps on word boundaries, stays readable and stays inside the 
   const cover = { width: 640, height: 360 };
   const narrow = layoutBlock('Sorrow', { x0: 100, y0: 100, x1: 150, y1: 130 }, cover);
   assert.deepEqual(narrow.lines, ['Sorrow'], 'a word is never split');
-  assert.ok(narrow.fontSize >= cover.width * 0.04);
+  assert.ok(narrow.fontSize >= cover.width * 0.05);
 
   const long = layoutBlock(
     'Long live the day when the unworthy produce great works',
@@ -151,8 +151,8 @@ test('layoutBlock keeps lettering readable on a small thumbnail', () => {
   const box = { x0: 40, y0: 40, x1: 200, y1: 80 };
   const large = layoutBlock('Hello', box, { width: 640, height: 360, displayWidth: 245 });
   const small = layoutBlock('Hello', box, { width: 640, height: 360, displayWidth: 120 });
-  // 9 screen px at 120 px wide is 48 cover px; at 245 px wide it is only 23.5.
-  assert.ok(small.fontSize >= 48 - 1e-6, `small font ${small.fontSize}`);
+  // 12 screen px at 120 px wide is 64 cover px; at 245 px wide it is 31.3.
+  assert.ok(small.fontSize >= 64 - 1e-6, `small font ${small.fontSize}`);
   assert.ok(small.fontSize > large.fontSize);
 });
 
