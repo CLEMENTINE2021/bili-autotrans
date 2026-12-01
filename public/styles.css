@@ -1334,8 +1334,28 @@ body[data-cover-display='always'] .cover-tr,
   z-index: 2;
 }
 
-.cover-tr-host.cover-working {
-  box-shadow: inset 0 0 0 1px rgba(255, 167, 51, 0.7);
+/* Small spinner in the top-right corner of a cover while its text is being read and translated. */
+.cover-tr-host.cover-working::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #fff;
+  border-radius: 50%;
+  background: rgba(8, 8, 8, 0.45);
+  animation: spin 0.8s linear infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover-tr-host.cover-working::after {
+    animation-duration: 2.4s;
+  }
 }
 
 .system-notice-tag {
