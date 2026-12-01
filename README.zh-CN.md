@@ -2,11 +2,120 @@
 
 [English](./README.md) | 简体中文
 
-> 非官方项目，与哔哩哔哩（Bilibili）及 PipePipe 项目均无隶属关系。安装包见 [Releases](../../releases)。下文保留原有的技术实现说明。
+## 为什么做这个软件
 
-将 [PipePipe](https://github.com/InfinityLoop1308/PipePipe) 的 B 站视频提取与 DASH 播放机制抽离出来，改写为 **Node.js 本地解析代理 + 原生 Web 前端（`dash.js`）** 的独立 B 站播放器。
+不懂中文的人用 B 站国际版会遇到几个问题：
 
-## 核心机制（复刻自 PipePipe）
+- **大多数视频只有中文字幕**，很多视频一条字幕都没有。
+- **封面上全是中文**，没打开视频之前根本看不出讲什么。
+- **网站很臃肿**，加载内容多，在很多网络和旧电脑上都很慢。
+
+Bili AutoTrans 是跑在你自己电脑上的一个小型播放器，解决这三件事：
+
+- **字幕变成你的语言。** 用本地运行的小型 AI 翻译模型，把中文字幕翻译成你使用的语言。视频没有字幕时，它会用语音识别把声音转成文字，再翻译。
+- **封面看得懂。** 自动识别封面上的中文并把翻译叠在封面上。可以选择翻译所有封面，或只翻译鼠标放上去的那一张。
+- **页面轻量、快。** 前端是纯 HTML 和 JavaScript，不用前端框架，首页、搜索和播放器打开都很快。
+
+标题、简介、评论和弹幕使用 B 站官方提供的对应语言译文，不需要额外处理。
+
+翻译、语音识别和封面识别都在**你自己的电脑上**完成。默认情况下，你看的内容不会发送给任何翻译服务。
+
+> **非官方项目**，与哔哩哔哩（Bilibili）及 PipePipe 项目均无隶属关系。见[免责声明](#免责声明)。
+
+## 获得最佳效果
+
+第一次启动后，建议先做这两件事：
+
+1. **登录 B 站账号**（扫码，或从浏览器导入登录状态）。B 站只向已登录账号提供原生字幕（含 AI 字幕）。有了原生字幕就不需要语音识别，字幕更准确，出现得也更快。语音转文字只是兜底，用于仍然没有字幕的视频。
+2. **安装所有模型。** 打开「模型」，点「全部安装」。这样字幕翻译、语音转文字和封面识别都可用，不管视频提供什么，总有办法得到翻译。不点的话不会下载任何东西，之后也可以随时卸载。
+
+## 功能
+
+- **字幕翻译**：把中文字幕翻译成 23 种界面语言之一，支持双语显示、点击跳转到对应时间和 `.vtt` 导出。使用本地模型 [Index-Translate-2B](https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF)，翻译结果缓存在磁盘上，重复内容立即显示。
+- **没有字幕的视频**：本地语音转文字（`sherpa-onnx` 运行 SenseVoice + Silero VAD），结果和其他字幕一样会被翻译。
+- **封面翻译**：浏览器里用 PaddleOCR 读出封面文字，再由同一个本地模型翻译。见[封面文字翻译](#封面文字翻译)。
+- **标题、简介、评论、弹幕**：通过 B 站官方的多语言接口显示成你的语言。
+- **播放器**：基于 `dash.js` 的 DASH 播放，免登录最高 1080p，首页推荐、自定义首页标签（可选分区排行或关键词搜索，并设置过滤规则）、排行榜、相关视频和搜索。
+- **弹幕**：叠加在视频上，随播放、倍速和拖动进度同步。
+- **评论**：支持楼中楼、排序和图片预览。
+- **B 站登录**：扫码，或从浏览器（Firefox 和 Chromium 系）导入登录状态，登录后可获得更高画质和 AI 字幕。
+- **模型按需安装**：在「模型」里安装、卸载，或一键全部安装。你不点就不会下载任何大文件。
+
+## 下载
+
+在 [Releases](../../releases) 页面下载对应系统的安装包。
+
+| 系统 | 文件 |
+| --- | --- |
+| Windows 64 位 | `BiliAutoTrans-<版本>-win-x64-setup.exe` |
+| macOS 13.5+（Apple 芯片） | `BiliAutoTrans-<版本>-macos-arm64.dmg` |
+| Linux x64（Debian / Ubuntu） | `BiliAutoTrans-<版本>-linux-x64.deb` |
+| Linux x64（其他发行版） | `BiliAutoTrans-<版本>-linux-x64.tar.gz` |
+
+暂时没有 Intel Mac、Windows ARM 和 Linux ARM 的版本。
+
+### 第一次启动
+
+安装包**没有代码签名**，系统第一次会提示风险：
+
+- **Windows**：SmartScreen 显示「Windows 已保护你的电脑」，点**更多信息 → 仍要运行**。
+- **macOS**：在「应用程序」里右键 **Bili AutoTrans**，选**打开**并确认。如果提示应用已损坏，运行一次 `xattr -dr com.apple.quarantine /Applications/BiliAutoTrans.app`。
+- **Linux**：`sudo apt install ./BiliAutoTrans-<版本>-linux-x64.deb`，然后运行 `bili-autotrans`。tar.gz 解压后运行 `BiliAutoTrans/run.sh`。
+
+软件会打开一个终端窗口，并在浏览器里打开 <http://127.0.0.1:3100>（端口被占用时用下一个空闲端口）。**关闭终端窗口即退出。** 服务只监听 `127.0.0.1`，其他电脑访问不到。
+
+### 下载的内容和存放位置
+
+所有内容按用户保存，第一次用到对应功能时才下载（也可以在「模型」里一次装完）：
+
+| 内容 | 大小 | 用途 |
+| --- | --- | --- |
+| Index-Translate-2B (Q4_K_M) | 约 1.3 GB | 翻译 |
+| SenseVoice (int8) + Silero VAD | 约 230 MB | 语音转文字 |
+| PaddleOCR PP-OCRv5 mobile | 约 21 MB | 封面文字识别 |
+
+模型来自 Hugging Face（其中一个文件来自 GitHub）。如果访问 Hugging Face 很慢或被屏蔽，可以把 `HF_ENDPOINT` 设成镜像地址。
+
+| 系统 | 数据目录 |
+| --- | --- |
+| Windows | `%APPDATA%\BiliAutoTrans` |
+| macOS | `~/Library/Application Support/BiliAutoTrans` |
+| Linux | `~/.local/share/BiliAutoTrans` |
+
+目录里有模型、翻译和语音识别缓存，以及保存的 B 站登录信息（`bilibili-auth.json`）。删除它会让软件回到初始状态，卸载软件不会删除它。
+
+**从 v0.1.0 升级**（当时叫「PipePipe BiliWeb Player」）：第一次启动时数据会自动移到新目录，不需要重新下载模型。
+
+翻译默认用 CPU 运行，Apple 芯片上通过 Metal 用 GPU。Windows 和 Linux（x64）可以之后再加 GPU 加速：打开「模型」，安装「GPU 加速」（Vulkan，支持 NVIDIA、AMD 和 Intel 显卡，约 73 MB）。它从 npm 下载，用 `package-lock.json` 里的校验值检查，存在数据目录里，所以安装包保持很小。安装或卸载后翻译模型会自动重新加载，不用重启。如果 npm 很慢或被屏蔽，把 `BILI_AUTOTRANS_NPM_REGISTRY` 设成镜像地址。
+
+### 封面文字翻译
+
+很多封面把关键信息写在图片上。打开「模型」安装「封面文字识别」（PaddleOCR PP-OCRv5 mobile，约 21 MB，从 PaddleOCR 模型站下载并用固定的 SHA-256 校验）。文字由浏览器里的 ONNX Runtime Web Worker（单线程 WASM）读出，用本地翻译模型翻译，再画在封面上。「其他设置」（在「模型」左边）→「封面设置」选择工作方式：**悬停翻译**在鼠标停在封面上时才识别和翻译，只在鼠标停留时显示译文；**翻译所有封面**会在封面滚入视野时翻译，译文一直显示，鼠标放上去时隐藏，方便对照原文。播放器旁边的相关视频同样处理。网站语言为中文时不会识别和翻译。如果模型站很慢，把 `BILI_AUTOTRANS_OCR_BASE_URL` 设成提供同名压缩包的镜像地址。
+
+## 从源码运行
+
+需要 Node.js 24 或更新版本（持久化缓存用到内置的 `node:sqlite`），语音转文字还需要 `PATH` 里有 `ffmpeg`。
+
+```bash
+npm install
+npm start
+```
+
+然后打开 <http://127.0.0.1:3100>。从源码运行时，数据保存在 `./.cache`。
+
+| 变量 | 作用 |
+| --- | --- |
+| `PORT`, `HOST` | 监听地址（默认 `127.0.0.1:3100`） |
+| `BILI_AUTOTRANS_DATA_DIR` | 模型、缓存和登录信息的存放目录 |
+| `FFMPEG_BIN` | 指定使用的 ffmpeg 可执行文件 |
+| `BILI_AUTOTRANS_NPM_REGISTRY` | 下载可选 GPU 组件时用的 npm 镜像 |
+| `BILI_AUTOTRANS_OCR_BASE_URL` | 封面文字识别模型压缩包的镜像地址 |
+| `HF_ENDPOINT` | 下载模型时用的 Hugging Face 镜像 |
+| `BILIBILI_COOKIE` | 可选的 B 站 Cookie（`SESSDATA`），用于获取字幕 |
+
+运行测试：`npm test`。为当前平台构建应用包：`npm run build:bundle`。推送 `v*` 标签时，`.github/workflows/release.yml` 里的 GitHub Actions 会构建 Windows、macOS 和 Linux 的发布包。
+
+## 实现原理（复刻自 PipePipe）
 
 1. **匿名游客指纹与 Ticket**（[deviceForger.js](./src/bilibili/deviceForger.js)、[cookies.js](./src/bilibili/cookies.js)）：
    - 模拟桌面端 Chrome 环境与 WebGL/ANGLE 显卡指纹。
@@ -25,26 +134,21 @@
 5. **评论区与楼中楼**（[comments.js](./src/bilibili/comments.js)）：
    - 复刻 `BilibiliCommentExtractor`：WBI 签名请求 `x/v2/reply/wbi/main`（支持「按热度」`mode=3` 与「按时间」`mode=2` 切换、置顶评论与游标翻页；且遵循 PipePipe 不在主评论请求发送游客 Cookie 以免被限制为 3 条）。
    - 支持 `x/v2/reply/reply` 楼中楼子回复展开与分页加载，以及评论图片预览。
-6. **全站统一语言设置：优先 B 站官方多语言接口 + 本地模型智能补漏**（[langDetect.js](./public/langDetect.js)、[translator.js](./src/bilibili/translator.js)、[subtitles.js](./src/bilibili/subtitles.js)、[danmakuRenderer.js](./public/danmakuRenderer.js)）：
-   - 顶栏提供单一全局语言下拉框（共 23 种语言）。对 `en`、`ja`、`es`、`pt`、`id`、`th`、`ar`、`vi` 等 B 站支持服务端直译的语言，自动向 `wbi/view`、`archive/related`、`ranking/v2`、`wbi/index/top/feed/rcmd`、`x/v2/reply/wbi/main`、`x/v2/reply/reply` 及新版 Protobuf 弹幕接口 `x/v2/dm/wbi/web/seg.so` 注入 `x-bili-locale-json`，**零延迟优先采用 B 站官方译文**（含英文/外文标题、分 P、简介、相关推荐、评论及弹幕）。
-   - 对于官翻漏掉或半中半外的条目（如 B 站未翻到的标题、漏翻评论/弹幕，以及韩/法/德等 B 站未直出的语言），由内置 **`IndexTeam/Index-Translate-2B-GGUF`（`Index-Translate-2B.Q4_K_M.gguf`）** 自动补翻；针对**日语（`ja`）**结合了基于 JIS X 0208 差集的 1,385 个非日语简体字集与中文语法/原文比对判别，准确筛出残余简体中文漏翻而不误伤合法日语汉字。
-   - 同步支持外挂 CC / AI 字幕通过 `x/player/wbi/v2` 抓取（可在顶栏「字幕Cookie」或环境变量 `BILIBILI_COOKIE` 可选配置本地 `SESSDATA`）与播放器内双语实时渲染、时间轴跳播及 `.vtt` 导出。
-   - **本地语音转文字（ASR）兜底**（[asr.js](./src/bilibili/asr.js)）：当视频无可用外挂字幕时，可点击「语音转文字」按需触发本地 `sherpa-onnx-node` + `SenseVoiceSmall (int8)` + `Silero VAD` 流水线（首次使用自动下载模型到 `.cache/models/asr/`），由 `ffmpeg` 流式解码 16 kHz PCM 音频并通过 `/api/asr/start`、`/api/asr/status`、`POST /api/asr/cancel` 将识别结果实时增量推送到字幕时间轴，并可联动 `Index-Translate-2B` 翻译为目标语言。
+6. **全站统一语言设置：标题、简介、评论、弹幕采用 B 站官方译文，字幕由本地模型翻译**（[langDetect.js](./public/langDetect.js)、[translator.js](./src/bilibili/translator.js)、[subtitles.js](./src/bilibili/subtitles.js)）：
+   - 顶栏提供单一全局语言下拉框（共 23 种语言）。对 B 站支持服务端直译的语言，向 `wbi/view`、`archive/related`、`ranking/v2`、`wbi/index/top/feed/rcmd`、搜索、`x/v2/reply/wbi/main`、`x/v2/reply/reply` 及 Protobuf 弹幕接口 `x/v2/dm/wbi/web/seg.so` 注入 `x-bili-locale-json`，直接显示官方译文（标题、分 P、简介、相关推荐、评论、弹幕）。**这些内容不再用本地模型翻译。**
+   - **字幕**由内置 **`IndexTeam/Index-Translate-2B-GGUF`（`Index-Translate-2B.Q4_K_M.gguf`）** 翻译为目标语言，支持外挂 CC / AI 字幕（`x/player/wbi/v2`，需登录）、双语实时渲染、时间轴跳播与 `.vtt` 导出。针对**日语**使用基于 JIS X 0208 差集的简体字集筛出残余中文，不误伤合法日语汉字。
+   - **本地语音转文字（ASR）兜底**（[asr.js](./src/bilibili/asr.js)）：视频没有可用字幕时，按需触发本地 `sherpa-onnx-node` + `SenseVoiceSmall (int8)` + `Silero VAD` 流水线，由 `ffmpeg` 解码 16 kHz PCM 音频，经 `/api/asr/start`、`/api/asr/status`、`POST /api/asr/cancel` 把识别结果实时推送到字幕时间轴，再交给 `Index-Translate-2B` 翻译。
+   - **封面文字翻译**（[coverTranslate.js](./public/coverTranslate.js)、[ocrWorker.js](./public/ocrWorker.js)、[ocr.js](./src/bilibili/ocr.js)）：PaddleOCR PP-OCRv5 mobile（ONNX）由浏览器内的 Web Worker 运行，识别封面上的文字，再由本地翻译模型翻译并叠加到封面上。封面图经 `/api/cover` 同源代理读取。
 7. **动态 DASH MPD 与 Range 代理**（[mpd.js](./src/bilibili/mpd.js)、[server.js](./src/server.js)）：
    - 服务端将选定的视频轨与音频轨动态合成为 `isoff-on-demand:2011` DASH MPD XML。
    - `/api/stream` 代理向上游 B 站 CDN 注入 `Referer: https://www.bilibili.com/` 与伪装 `User-Agent`，完整转发 HTTP `Range` 请求以支持前端 `dash.js` 无缝音画同步与拖拽 Seek。
 
-## 运行方式
+## 免责声明
 
-```bash
-npm install
-npm start
-```
+- 这是供个人使用的**非官方**工具，与哔哩哔哩（Bilibili）和 PipePipe 均无隶属关系。「Bilibili」是其所有者的商标。
+- 它依赖 B 站**非官方、未公开的网页接口**，这些接口随时可能变化或失效。B 站的服务条款可能不允许自动化访问。请自行承担风险，控制请求量，并慎重考虑是否用重要账号登录。
+- 翻译由 AI 模型生成，可能有错误。
 
-启动后访问：<http://127.0.0.1:3100>
+## 许可证
 
-## 运行测试
-
-```bash
-npm test
-```
+GPL-3.0-or-later，见 [LICENSE](./LICENSE)。发布包里带有 [FFmpeg](https://ffmpeg.org) 的静态构建（通过 `ffmpeg-static` 包），它以 GPL 发布，许可文本放在二进制旁边的 `ffmpeg` 目录里。Bili AutoTrans 建立在 [PipePipe](https://github.com/InfinityLoop1308/PipePipe) 项目的工作之上。

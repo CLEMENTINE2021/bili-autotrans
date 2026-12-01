@@ -22,6 +22,13 @@ Translation, speech recognition and cover reading all happen **on your computer*
 
 > **Unofficial project.** Not affiliated with, endorsed by, or connected to Bilibili or the PipePipe project. See [Disclaimer](#disclaimer).
 
+## Get the best results
+
+Two things are worth doing right after the first launch:
+
+1. **Sign in to Bilibili** (scan the QR code, or import the login from your browser). Bilibili only hands out its own subtitles, including AI subtitles, to signed-in accounts. With those, the app doesn't need speech recognition at all, and the subtitles are more accurate and appear sooner. Speech-to-text is the fallback for videos that still have nothing.
+2. **Install all the models.** Open **Models** and press **Install all**. That gives you subtitle translation, speech-to-text and cover reading, so there is always a way to get a translation, whatever the video offers. Nothing is downloaded until you do this, and you can remove any model later.
+
 ## Features
 
 - **Subtitle translation** from Chinese into any of 23 interface languages, with bilingual display, jump-to-time and `.vtt` export. It uses the local model [Index-Translate-2B](https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF), and translated results are cached on disk so repeats are instant.
@@ -65,6 +72,7 @@ Everything is stored per user and downloaded the first time you use the feature:
 | --- | --- | --- |
 | Index-Translate-2B (Q4_K_M) | about 1.3 GB | translation |
 | SenseVoice (int8) + Silero VAD | about 230 MB | speech-to-text |
+| PaddleOCR PP-OCRv5 mobile | about 21 MB | reading text on covers |
 
 Models come from Hugging Face (and one file from GitHub). If Hugging Face is slow or blocked for you, set `HF_ENDPOINT` to a mirror.
 
