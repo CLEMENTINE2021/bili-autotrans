@@ -373,6 +373,8 @@ export default {
   'models.translateMissingPill': 'Модель перекладу не встановлено · Встановити',
   'subtitle.asrModelMissing': 'Спершу встановіть модель розпізнавання мовлення',
   'subtitle.asrLoginHint': 'Ви не ввійшли, використовується локальне розпізнавання. Увійдіть у верхньому правому куті, щоб отримати вбудовані субтитри.',
+  'notice.asrFailed': 'Не вдалося розпізнати мовлення: {error}',
+  'notice.subtitleFailed': 'Не вдалося завантажити субтитри: {error}',
   'subtitle.systemNoticeTag': 'Система',
   'subtitle.asrInstallModel': 'Встановити модель',
 };

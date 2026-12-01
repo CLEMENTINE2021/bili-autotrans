@@ -373,6 +373,8 @@ export default {
   'models.translateMissingPill': '未安装翻译模型 · 点此安装',
   'subtitle.asrModelMissing': '需要先安装语音识别模型',
   'subtitle.asrLoginHint': '未登录，使用本地识别。建议右上角登录以获取原生字幕',
+  'notice.asrFailed': '语音识别失败：{error}',
+  'notice.subtitleFailed': '字幕加载失败：{error}',
   'subtitle.systemNoticeTag': '系统提示',
   'subtitle.asrInstallModel': '安装模型',
 };

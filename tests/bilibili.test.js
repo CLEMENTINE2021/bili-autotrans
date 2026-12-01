@@ -2310,8 +2310,6 @@ test('createSubtitleController keeps translation node and wires inactive when in
     lmtNativeTrackList: makeEl('div'),
     lmtAsrSection: makeEl('div', ['hidden']),
     lmtAsrDetailLabel: makeEl('div'),
-    subtitleSystemNotice: makeEl('div', ['hidden']),
-    subtitleSystemNoticeText: makeEl('span'),
     lmtAsrRetryBtn: makeEl('button', ['hidden']),
     lmtSubtitleEnableBtn: makeSwitch(),
     lmtTranslateToggleBtn: makeSwitch(),
@@ -2355,12 +2353,18 @@ test('createSubtitleController keeps translation node and wires inactive when in
     assert.equal(el.classList.contains('is-bad'), !expectedOk, `${name} is-bad`);
   };
 
+  const notices = [];
+  let modelManagerOpenedFor = '';
   const controller = createSubtitleController({
     elements,
     state,
     savePrefs: () => {},
     warmupTranslator: () => {},
     updateTranslatorTooltip: () => {},
+    notify: (notice) => notices.push(notice),
+    openModelManager: (category) => {
+      modelManagerOpenedFor = category;
+    },
   });
 
   try {
@@ -2480,6 +2484,8 @@ test('createSubtitleController keeps translation node and wires inactive when in
 
     // 7. A video with no native track at all falls back to speech-to-text by itself, once per video
     fetchPlan.subtitles = { ok: true, needLogin: true, hasCookie: false, tracks: [], selectedLan: null, selectedLanDoc: '', items: [] };
+    assert.equal(notices.filter((n) => n.id === 'asr-problem').length, 1, 'the step 6 failure was announced');
+    notices.length = 0;
     controller.setSiteLoginStatus(false);
     state.siteLoggedIn = false;
     state.data = { sessionId: 'sess-2', bvid: 'BV1yy' };
@@ -2488,13 +2494,36 @@ test('createSubtitleController keeps translation node and wires inactive when in
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(fetchPlan.asrStartCalls, 1);
     assert.equal(elements.lmtSourcePinText.textContent, '未识别到语音');
-    assert.equal(elements.subtitleSystemNotice.classList.contains('hidden'), false, 'system notice shown while signed out');
-    assert.match(elements.subtitleSystemNoticeText.textContent, /本地识别.*右上角登录/);
+    assert.deepEqual(notices.map((n) => n.id), ['asr-login']);
+    assert.equal(notices[0].level, 'warn');
+    assert.match(notices[0].text, /本地识别.*右上角登录/);
     await controller.loadSubtitles('sess-2', { refresh: true });
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(fetchPlan.asrStartCalls, 1, 'does not restart ASR for the same video');
+    assert.equal(notices.length, 1, 'no second notice for the same video');
+
+    // 8. A missing speech model is announced as a clickable notice; other failures as errors
+    notices.length = 0;
+    fetchPlan.subtitles = { ok: true, needLogin: false, hasCookie: true, tracks: [], selectedLan: null, selectedLanDoc: '', items: [] };
+    controller.setSiteLoginStatus(true);
+    state.siteLoggedIn = true;
+    state.data = { sessionId: 'sess-3', bvid: 'BV1zz' };
+    fetchPlan.asrStart = { ok: true, asr: { state: 'error', error: 'missing', errorCode: 'MODEL_NOT_INSTALLED', newItems: [] } };
+    await controller.loadSubtitles('sess-3');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(notices.length, 1, 'signed in: only the model notice');
+    assert.equal(notices[0].id, 'asr-problem');
+    notices[0].onClick();
+    assert.equal(modelManagerOpenedFor, 'asr');
+
+    notices.length = 0;
+    state.data = { sessionId: 'sess-4', bvid: 'BV1qq' };
+    fetchPlan.asrStart = { ok: true, asr: { state: 'error', error: 'ffmpeg missing', errorCode: null, newItems: [] } };
+    await controller.loadSubtitles('sess-4');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(notices[0].level, 'error');
+    assert.match(notices[0].text, /ffmpeg missing/);
     controller.resetSubtitles();
-    assert.equal(elements.subtitleSystemNotice.classList.contains('hidden'), true, 'reset hides the system notice');
   } finally {
     controller.resetSubtitles();
     globalThis.document = prevDocument;

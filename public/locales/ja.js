@@ -373,6 +373,8 @@ export default {
   'models.translateMissingPill': '翻訳モデル未インストール · インストール',
   'subtitle.asrModelMissing': '先に音声認識モデルをインストールしてください',
   'subtitle.asrLoginHint': '未ログインのためローカル認識を使用中です。右上からログインするとネイティブ字幕を取得できます。',
+  'notice.asrFailed': '音声認識に失敗しました: {error}',
+  'notice.subtitleFailed': '字幕を読み込めませんでした: {error}',
   'subtitle.systemNoticeTag': 'システム',
   'subtitle.asrInstallModel': 'モデルをインストール',
 };

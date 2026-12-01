@@ -373,6 +373,8 @@ export default {
   'models.translateMissingPill': 'ยังไม่ได้ติดตั้งโมเดลแปลภาษา · ติดตั้ง',
   'subtitle.asrModelMissing': 'ติดตั้งโมเดลรู้จำเสียงพูดก่อน',
   'subtitle.asrLoginHint': 'ยังไม่ได้เข้าสู่ระบบ จึงใช้การรู้จำในเครื่อง แนะนำให้เข้าสู่ระบบที่มุมขวาบนเพื่อรับคำบรรยายต้นฉบับ',
+  'notice.asrFailed': 'การรู้จำเสียงล้มเหลว: {error}',
+  'notice.subtitleFailed': 'โหลดคำบรรยายไม่สำเร็จ: {error}',
   'subtitle.systemNoticeTag': 'ระบบ',
   'subtitle.asrInstallModel': 'ติดตั้งโมเดล',
 };

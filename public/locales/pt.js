@@ -373,6 +373,8 @@ export default {
   'models.translateMissingPill': 'Modelo de tradução não instalado · Instalar',
   'subtitle.asrModelMissing': 'Instale primeiro o modelo de reconhecimento de voz',
   'subtitle.asrLoginHint': 'Sem login, usando reconhecimento local. Entre pelo canto superior direito para obter as legendas nativas.',
+  'notice.asrFailed': 'Falha no reconhecimento de voz: {error}',
+  'notice.subtitleFailed': 'Não foi possível carregar as legendas: {error}',
   'subtitle.systemNoticeTag': 'Sistema',
   'subtitle.asrInstallModel': 'Instalar modelo',
 };

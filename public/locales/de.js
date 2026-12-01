@@ -373,6 +373,8 @@ export default {
   'models.translateMissingPill': 'Übersetzungsmodell nicht installiert · Installieren',
   'subtitle.asrModelMissing': 'Installiere zuerst das Spracherkennungsmodell',
   'subtitle.asrLoginHint': 'Nicht angemeldet, lokale Erkennung wird verwendet. Melden Sie sich oben rechts an, um native Untertitel zu erhalten.',
+  'notice.asrFailed': 'Spracherkennung fehlgeschlagen: {error}',
+  'notice.subtitleFailed': 'Untertitel konnten nicht geladen werden: {error}',
   'subtitle.systemNoticeTag': 'System',
   'subtitle.asrInstallModel': 'Modell installieren',
 };

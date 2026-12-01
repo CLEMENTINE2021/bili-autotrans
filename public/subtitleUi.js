@@ -20,6 +20,7 @@ export function createSubtitleController({
   warmupTranslator,
   updateTranslatorTooltip,
   openModelManager,
+  notify = () => {},
   t = defaultTranslate,
 }) {
   let activeTracks = [];
@@ -47,24 +48,7 @@ export function createSubtitleController({
   let usingAsrSubtitles = false;
   // Session for which we already fell back to speech-to-text; the user may switch back without being overridden.
   let autoAsrSessionId = '';
-  let systemNoticeTimer = null;
-
-  /** Shows a short notice from the app (not from the video) above the subtitle cues. */
-  function showSystemNotice(text, durationMs = 10000) {
-    const box = elements.subtitleSystemNotice;
-    if (!box) return;
-    if (elements.subtitleSystemNoticeText) elements.subtitleSystemNoticeText.textContent = text;
-    box.classList.remove('hidden');
-    clearTimeout(systemNoticeTimer);
-    systemNoticeTimer = setTimeout(hideSystemNotice, durationMs);
-    systemNoticeTimer?.unref?.();
-  }
-
-  function hideSystemNotice() {
-    clearTimeout(systemNoticeTimer);
-    systemNoticeTimer = null;
-    elements.subtitleSystemNotice?.classList.add('hidden');
-  }
+  let announcedAsrKey = '';
   let wireRafId = 0;
 
   const renderer = new SubtitleRenderer(elements.subtitleOverlay, elements.videoPlayer, {
@@ -812,7 +796,7 @@ export function createSubtitleController({
   }
 
   function resetSubtitles() {
-    hideSystemNotice();
+    announcedAsrKey = '';
     loadGeneration += 1;
     stopAsrPolling();
     cancelServerAsrIfRunning();
@@ -846,6 +830,28 @@ export function createSubtitleController({
     updateControlsUi();
   }
 
+  /** Tells the user once when speech-to-text cannot run: model missing, or any other failure. */
+  function reportAsrProblem() {
+    if (asrState !== 'error') return;
+    const key = `${asrSessionId}:${asrErrorCode || ''}:${asrError || ''}`;
+    if (announcedAsrKey === key) return;
+    announcedAsrKey = key;
+    if (asrErrorCode === 'MODEL_NOT_INSTALLED') {
+      notify({
+        id: 'asr-problem',
+        level: 'warn',
+        text: t('subtitle.asrModelMissing'),
+        onClick: () => openModelManager?.('asr'),
+      });
+      return;
+    }
+    notify({
+      id: 'asr-problem',
+      level: 'error',
+      text: t('notice.asrFailed', { error: asrError || t('subtitle.asrErrorGeneric') }),
+    });
+  }
+
   function scheduleAsrPoll(sessionId, gen) {
     stopAsrPolling();
     asrPollTimer = setTimeout(async () => {
@@ -870,6 +876,7 @@ export function createSubtitleController({
             appendTimelineRows(a.newItems);
           }
           updateControlsUi();
+          reportAsrProblem();
           if (isAsrBusy()) {
             scheduleAsrPoll(sessionId, gen);
           }
@@ -939,6 +946,7 @@ export function createSubtitleController({
         renderTimeline(a.newItems);
       }
       updateControlsUi();
+      reportAsrProblem();
       if (isAsrBusy()) {
         scheduleAsrPoll(sessionId, gen);
       }
@@ -948,6 +956,7 @@ export function createSubtitleController({
       asrError = err.message || t('subtitle.asrStartError');
       asrErrorCode = null;
       updateControlsUi();
+      reportAsrProblem();
     }
   }
 
@@ -1077,13 +1086,14 @@ export function createSubtitleController({
       if (autoAsr && activeTracks.length === 0 && !manual && autoAsrSessionId !== sessionId) {
         autoAsrSessionId = sessionId;
         switchToAsrMode();
-        if (!isSiteLoggedIn()) showSystemNotice(t('subtitle.asrLoginHint'));
+        if (!isSiteLoggedIn()) notify({ id: 'asr-login', level: 'warn', text: t('subtitle.asrLoginHint') });
       }
     } catch (err) {
       if (gen !== loadGeneration) return;
       isLoadingSubtitles = false;
       subtitleLoadError = err.message || t('subtitle.srcLoadFailed');
       updateControlsUi();
+      notify({ id: 'subtitle-load', level: 'error', text: t('notice.subtitleFailed', { error: subtitleLoadError }) });
     }
   }
 

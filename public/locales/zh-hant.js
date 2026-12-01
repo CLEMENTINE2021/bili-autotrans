@@ -373,6 +373,8 @@ export default {
   'models.translateMissingPill': '未安裝翻譯模型 · 點此安裝',
   'subtitle.asrModelMissing': '需要先安裝語音辨識模型',
   'subtitle.asrLoginHint': '未登入，使用本機辨識。建議從右上角登入以取得原生字幕',
+  'notice.asrFailed': '語音辨識失敗：{error}',
+  'notice.subtitleFailed': '字幕載入失敗：{error}',
   'subtitle.systemNoticeTag': '系統提示',
   'subtitle.asrInstallModel': '安裝模型',
 };

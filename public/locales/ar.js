@@ -373,6 +373,8 @@ export default {
   'models.translateMissingPill': 'نموذج الترجمة غير مثبّت · تثبيت',
   'subtitle.asrModelMissing': 'ثبّت نموذج التعرّف على الكلام أولًا',
   'subtitle.asrLoginHint': 'لم تسجّل الدخول، يُستخدم التعرّف المحلي. سجّل الدخول من أعلى الصفحة للحصول على الترجمات الأصلية.',
+  'notice.asrFailed': 'فشل التعرّف على الكلام: {error}',
+  'notice.subtitleFailed': 'تعذّر تحميل الترجمات: {error}',
   'subtitle.systemNoticeTag': 'النظام',
   'subtitle.asrInstallModel': 'تثبيت النموذج',
 };

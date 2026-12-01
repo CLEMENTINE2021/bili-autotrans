@@ -373,6 +373,8 @@ export default {
   'models.translateMissingPill': 'Model terjemahan belum dipasang · Pasang',
   'subtitle.asrModelMissing': 'Pasang model pengecaman pertuturan dahulu',
   'subtitle.asrLoginHint': 'Belum log masuk, menggunakan pengecaman tempatan. Log masuk di bahagian atas kanan untuk mendapatkan sari kata asal.',
+  'notice.asrFailed': 'Pengecaman suara gagal: {error}',
+  'notice.subtitleFailed': 'Gagal memuatkan sari kata: {error}',
   'subtitle.systemNoticeTag': 'Sistem',
   'subtitle.asrInstallModel': 'Pasang model',
 };

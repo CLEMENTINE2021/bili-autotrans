@@ -16,7 +16,8 @@ import {
   TARGET_LANGUAGES,
 } from './langDetect.js?v=5';
 import { createModelsController } from './modelsUi.js?v=2';
-import { createSubtitleController } from './subtitleUi.js?v=34';
+import { createSystemNotices } from './systemNotices.js?v=1';
+import { createSubtitleController } from './subtitleUi.js?v=35';
 
 const HISTORY_KEY = 'pipepipe_bili_history_v1';
 const PREFS_KEY = 'pipepipe_bili_danmaku_v1';
@@ -97,6 +98,7 @@ const elements = {
   videoPlayer: $('videoPlayer'),
   danmakuLayer: $('danmakuLayer'),
   subtitleOverlay: $('subtitleOverlay'),
+  systemNotices: $('systemNotices'),
   playerOverlay: $('playerOverlay'),
   overlayMessage: $('overlayMessage'),
   playerSeekBuffered: $('playerSeekBuffered'),
@@ -183,8 +185,6 @@ const elements = {
   lmtNativeTrackEmpty: $('lmtNativeTrackEmpty'),
   lmtAsrSection: $('lmtAsrSection'),
   lmtAsrDetailLabel: $('lmtAsrDetailLabel'),
-  subtitleSystemNotice: $('subtitleSystemNotice'),
-  subtitleSystemNoticeText: $('subtitleSystemNoticeText'),
   lmtAsrRetryBtn: $('lmtAsrRetryBtn'),
   lmtSubtitleEnableBtn: $('lmtSubtitleEnableBtn'),
   lmtTranslateToggleBtn: $('lmtTranslateToggleBtn'),
@@ -249,6 +249,7 @@ const textTranslationCache = new Map();
 
 const i18n = createI18n({ initialLocale: state.siteLang });
 const t = (key, vars) => i18n.t(key, vars);
+const systemNotices = createSystemNotices({ container: elements.systemNotices, t });
 
 const danmakuRenderer = new DanmakuRenderer(elements.danmakuLayer, elements.videoPlayer, {
   onTranslateError: (msg) => {
@@ -510,9 +511,32 @@ function titleBinding(item, onTranslated) {
 // Server status (session, translator model)
 // ---------------------------------------------------------------------------
 
+const announcedTranslatorProblems = new Set();
+
+/** Tells the user, once per video, when translation cannot run: model missing or failed to load. */
+function announceTranslatorProblems(tr = lastTranslatorStatus) {
+  const sessionId = state.data?.sessionId;
+  if (!tr || !sessionId) return;
+  const key = `${sessionId}:${tr.state}`;
+  if (announcedTranslatorProblems.has(key)) return;
+  if (tr.state === 'not_installed') {
+    announcedTranslatorProblems.add(key);
+    systemNotices.show({
+      id: 'translator-problem',
+      level: 'warn',
+      text: t('models.translateMissingPill'),
+      onClick: () => modelsUi.openModal('translate'),
+    });
+  } else if (tr.state === 'error' && tr.error) {
+    announcedTranslatorProblems.add(key);
+    systemNotices.show({ id: 'translator-problem', level: 'error', text: t('translator.error', { error: tr.error }) });
+  }
+}
+
 function updateTranslatorStatus(tr) {
   if (!tr) return;
   lastTranslatorStatus = tr;
+  announceTranslatorProblems(tr);
   if (Array.isArray(tr.languages) && tr.languages.length > 0) {
     state.targetLanguages = tr.languages;
     renderLanguageSelect();
@@ -1208,6 +1232,7 @@ async function loadVideo(rawInput, page = null) {
   if (!input) return;
 
   teardownPlayer();
+  systemNotices.clear();
   elements.homeView.classList.add('hidden');
   elements.playerSection.classList.remove('hidden');
   elements.videoTitle.textContent = t('common.loading');
@@ -1243,6 +1268,7 @@ async function loadVideo(rawInput, page = null) {
     saveHistory({ bvid: data.bvid, title: data.title });
 
     if (state.danmakuTranslateEnabled) warmupTranslator();
+    announceTranslatorProblems();
     loadVideoDanmaku(data.sessionId);
     subtitleUi.loadSubtitles(data.sessionId);
     commentsUi.loadComments(data.sessionId, { sort: state.commentSort, append: false });
@@ -1410,6 +1436,7 @@ const subtitleUi = createSubtitleController({
   warmupTranslator,
   updateTranslatorTooltip: updateTranslatorStatus,
   openModelManager: (category) => modelsUi.openModal(category),
+  notify: (notice) => systemNotices.show(notice),
   t,
 });
 

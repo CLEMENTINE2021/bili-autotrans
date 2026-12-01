@@ -373,6 +373,8 @@ export default {
   'models.translateMissingPill': 'Çeviri modeli kurulu değil · Kur',
   'subtitle.asrModelMissing': 'Önce konuşma tanıma modelini kur',
   'subtitle.asrLoginHint': 'Giriş yapılmadı, yerel tanıma kullanılıyor. Yerel altyazıları almak için sağ üstten giriş yapın.',
+  'notice.asrFailed': 'Konuşma tanıma başarısız: {error}',
+  'notice.subtitleFailed': 'Altyazılar yüklenemedi: {error}',
   'subtitle.systemNoticeTag': 'Sistem',
   'subtitle.asrInstallModel': 'Modeli kur',
 };

@@ -373,6 +373,8 @@ export default {
   'models.translateMissingPill': 'अनुवाद मॉडल इंस्टॉल नहीं · इंस्टॉल करें',
   'subtitle.asrModelMissing': 'पहले स्पीच रिकग्निशन मॉडल इंस्टॉल करें',
   'subtitle.asrLoginHint': 'लॉग इन नहीं है, स्थानीय पहचान का उपयोग हो रहा है। मूल उपशीर्षक पाने के लिए ऊपर दाईं ओर से लॉग इन करें।',
+  'notice.asrFailed': 'वाक् पहचान विफल रही: {error}',
+  'notice.subtitleFailed': 'उपशीर्षक लोड नहीं हो सके: {error}',
   'subtitle.systemNoticeTag': 'सिस्टम',
   'subtitle.asrInstallModel': 'मॉडल इंस्टॉल करें',
 };
