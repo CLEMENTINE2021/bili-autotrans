@@ -33,9 +33,11 @@ Two things are worth doing right after the first launch:
 <img width="1820" height="979" alt="Screenshot_2026-12-01_17-08-11" src="https://github.com/user-attachments/assets/7fa6a7c9-f1c5-4181-bb44-0b112ce033d7" />
 <img width="1809" height="979" alt="Screenshot_2026-12-01_14-03-05" src="https://github.com/user-attachments/assets/9f9e9e38-6172-4075-bc37-e9c76a0dac3d" />
 <img width="1810" height="960" alt="Screenshot_2026-12-01_14-02-57" src="https://github.com/user-attachments/assets/64aa7d3d-2502-4e7a-8314-6dd167cdacbe" />
-
 - **Subtitle translation** from Chinese into any of 23 interface languages, with bilingual display, jump-to-time and `.vtt` export. It uses the local model [Index-Translate-2B](https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF), and translated results are cached on disk so repeats are instant.
 - **Speech-to-text for videos without subtitles**, running locally (SenseVoice + Silero VAD through `sherpa-onnx`). The result is translated like any other subtitle.
+- <img width="433" height="455" alt="Screenshot_2026-12-01_23-57-48" src="https://github.com/user-attachments/assets/c4564d51-d203-48d1-9abe-ba085aab6fe2" />
+<img width="459" height="433" alt="Screenshot_2026-12-01_23-57-50" src="https://github.com/user-attachments/assets/cc5ff657-0f99-4eff-bcc7-5c225e2274ee" />
+
 - **Cover translation.** PaddleOCR reads the lettering in your browser and the same local model translates it. See [Translating the text on covers](#translating-the-text-on-covers).
 - **Titles, descriptions, comments and danmaku** shown in your language through Bilibili's own localized responses.
 - **Player** with DASH playback (`dash.js`), up to 1080p without logging in, home recommendations, custom home tabs (a ranking or a keyword search, with your own filters), rankings, related videos and search.
