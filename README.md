@@ -67,6 +67,10 @@ It holds the models, the translation and speech-to-text caches, and your saved B
 
 Translation runs on the CPU by default, and on the GPU through Metal on Apple silicon. On Windows and Linux (x64) you can add GPU acceleration afterwards: open **Models** and install **GPU acceleration** (Vulkan, works with NVIDIA, AMD and Intel graphics, about 73 MB). It is downloaded from the npm registry, checked against the checksum in `package-lock.json`, and stored in the data directory, so the installer stays small. Installing or removing it reloads the translation model; no restart is needed. If the npm registry is slow or blocked for you, set `BILI_AUTOTRANS_NPM_REGISTRY` to a mirror.
 
+### Translating the text on covers
+
+Many covers carry their key information as lettering. Open **Models** and install **Cover text recognition** (PaddleOCR PP-OCRv5 mobile, about 21 MB, downloaded from the PaddleOCR model host and checked against pinned SHA-256 values). The text is read in your browser by a small ONNX Runtime Web worker (single-threaded WASM), translated by the local translation model, and drawn over the cover. Two menus above the video grid choose when it happens: **Cover translation** (off, on hover, or all covers as they scroll into view) and **Translation** (show on hover, or always). Nothing is read or translated while the site language is Chinese. If the model host is slow for you, set `BILI_AUTOTRANS_OCR_BASE_URL` to a mirror that serves the same archive names.
+
 ## Run from source
 
 Requires Node.js 24 or newer (the persistent cache uses the built-in `node:sqlite`) and, for speech-to-text, `ffmpeg` on your `PATH`.
@@ -84,6 +88,7 @@ Then open <http://127.0.0.1:3100>. When run from source, data is kept in `./.cac
 | `BILI_AUTOTRANS_DATA_DIR` | where models, caches and the saved login are stored |
 | `FFMPEG_BIN` | path to the ffmpeg binary to use |
 | `BILI_AUTOTRANS_NPM_REGISTRY` | npm mirror used to download the optional GPU component |
+| `BILI_AUTOTRANS_OCR_BASE_URL` | mirror for the cover text recognition model archives |
 | `HF_ENDPOINT` | Hugging Face mirror used for model downloads |
 | `BILIBILI_COOKIE` | optional Bilibili cookie (`SESSDATA`) for subtitles |
 

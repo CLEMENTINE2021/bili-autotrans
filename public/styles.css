@@ -1285,6 +1285,59 @@ button.system-notice:hover {
   color: #f3c4c8;
 }
 
+/* ---------- Translated text on covers ---------- */
+
+.cover-tr-host {
+  container-type: inline-size;
+}
+
+.cover-tr {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+body[data-cover-mode='off'] .cover-tr {
+  display: none;
+}
+
+body[data-cover-display='always'] .cover-tr,
+.cover-tr-host:hover .cover-tr {
+  opacity: 1;
+}
+
+.cover-tr-block {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: 94%;
+  box-sizing: border-box;
+  padding: 0.15em 0.3em;
+  border-radius: 3px;
+  background: rgba(8, 8, 8, 0.8);
+  color: #fff;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  white-space: pre;
+}
+
+/* The zoom on hover would shift the picture away from the translated lettering. */
+.video-card:hover .cover-tr-host:has(.cover-tr) img {
+  transform: none;
+}
+
+.cover-tr-host .thumb-duration {
+  z-index: 2;
+}
+
+.cover-tr-host.cover-working {
+  box-shadow: inset 0 0 0 1px rgba(255, 167, 51, 0.7);
+}
+
 .system-notice-tag {
   margin-right: 8px;
   font-weight: 700;

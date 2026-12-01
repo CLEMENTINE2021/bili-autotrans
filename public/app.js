@@ -19,6 +19,13 @@ import { createSystemNotices } from './systemNotices.js?v=1';
 import { createSubtitleController } from './subtitleUi.js?v=36';
 import { createFeedTabsUi } from './feedTabsUi.js?v=1';
 import { filterItems } from './feedTabs.js?v=1';
+import { createCoverOcr } from './coverOcr.js?v=1';
+import {
+  COVER_SETTINGS_KEY,
+  createCoverTranslator,
+  createVisibilityObserver,
+  loadCoverSettings,
+} from './coverTranslate.js?v=3';
 
 const HISTORY_KEY = 'pipepipe_bili_history_v1';
 const PREFS_KEY = 'pipepipe_bili_danmaku_v1';
@@ -107,6 +114,8 @@ const elements = {
   searchHeader: $('searchHeader'),
   searchSummary: $('searchSummary'),
   clearSearchBtn: $('clearSearchBtn'),
+  coverModeSelect: $('coverModeSelect'),
+  coverDisplaySelect: $('coverDisplaySelect'),
   searchOrderSelect: $('searchOrderSelect'),
   searchDurationSelect: $('searchDurationSelect'),
   feedError: $('feedError'),
@@ -268,6 +277,54 @@ const systemNotices = createSystemNotices({ container: elements.systemNotices, t
 // Custom home tabs; paging position of the keyword-search ones ("换一批" moves to the next page).
 const feedTabsUi = createFeedTabsUi({ elements, t, onSelect: (kind) => loadFeed(kind) });
 const customFeedPages = new Map();
+
+// Text printed on covers: read by the OCR worker, translated by the local model, drawn over the cover.
+async function translateCoverTexts(texts, targetLang) {
+  const res = await fetch('/api/translate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ texts, mode: 'comment', targetLang }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.ok) {
+    const err = new Error(json.error || `HTTP ${res.status}`);
+    err.code = json.code || '';
+    err.category = json.category || 'translate';
+    throw err;
+  }
+  updateTranslatorStatus(json.translator);
+  return json.translations || [];
+}
+
+const coverTranslator = createCoverTranslator({
+  ocr: createCoverOcr(),
+  translateTexts: translateCoverTexts,
+  getTargetLang: () => state.siteLang,
+  onMissingModel: (category) =>
+    systemNotices.show({
+      id: 'cover-model',
+      level: 'warn',
+      text: t(category === 'translate' ? 'models.translateMissingPill' : 'coverTr.ocrMissing'),
+      onClick: () => modelsUi.openModal(category),
+    }),
+  settings: loadCoverSettings(),
+  saveSettings: (settings) => {
+    try {
+      localStorage.setItem(COVER_SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      // storage unavailable: the choice lasts for this page load
+    }
+  },
+  observeVisible: createVisibilityObserver,
+});
+elements.coverModeSelect.value = coverTranslator.getSettings().mode;
+elements.coverDisplaySelect.value = coverTranslator.getSettings().display;
+elements.coverModeSelect.addEventListener('change', () => {
+  coverTranslator.setSettings({ mode: elements.coverModeSelect.value });
+});
+elements.coverDisplaySelect.addEventListener('change', () => {
+  coverTranslator.setSettings({ display: elements.coverDisplaySelect.value });
+});
 
 const danmakuRenderer = new DanmakuRenderer(elements.danmakuLayer, elements.videoPlayer);
 // Danmaku, titles and comments show only Bilibili's own translation (requested per site language);
@@ -615,7 +672,10 @@ function createVideoCard(item, { compact = false } = {}) {
   meta.textContent = `${item.uploader?.name || 'BiliBili'} · ${t('home.viewsCount', { count: formatCount(item.viewCount) })}${datePart}`;
   body.append(title, meta);
 
-  card.append(createThumb(item.thumbnailUrl, item.duration), body);
+  const thumb = createThumb(item.thumbnailUrl, item.duration);
+  card.append(thumb, body);
+  // The small thumbnails of the "related" list are too small to carry a translation.
+  if (!compact) coverTranslator.attach(thumb, item.thumbnailUrl);
   card.addEventListener('click', () => openVideo(item.bvid));
 
   return card;
@@ -1347,6 +1407,7 @@ const modelsUi = createModelsController({
   t,
   onModelInstalled: (category) => {
     if (category === 'translate' || category === 'gpu') warmupTranslator();
+    if (category === 'ocr' || category === 'translate') coverTranslator.reset();
     subtitleUi.handleModelInstalled(category);
   },
   onModelsChanged: () => {
@@ -2100,6 +2161,7 @@ elements.siteLangSelect.addEventListener('change', async () => {
   syncSiteLangMenu();
   savePrefs();
   danmakuRenderer.setTargetLang(state.siteLang);
+  coverTranslator.reset({ resetOcr: false });
   await i18n.setLocale(state.siteLang);
   applyUiLanguage();
   subtitleUi.setTargetLang(state.siteLang);

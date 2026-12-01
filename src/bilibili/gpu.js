@@ -118,7 +118,7 @@ function applyPendingRemoval(gpuDir) {
 // ---------------------------------------------------------------------------------------------
 
 /** FIFO of byte chunks; take(n) copies once instead of re-concatenating the whole buffer. */
-class ByteQueue {
+export class ByteQueue {
   constructor() {
     this.chunks = [];
     this.length = 0;
@@ -150,7 +150,7 @@ class ByteQueue {
   }
 }
 
-function headerString(buf, start, len) {
+export function headerString(buf, start, len) {
   const slice = buf.subarray(start, start + len);
   const end = slice.indexOf(0);
   return slice.subarray(0, end === -1 ? len : end).toString('utf8');

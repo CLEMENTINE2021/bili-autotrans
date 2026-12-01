@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bili AutoTrans</title>
-  <link rel="stylesheet" href="/styles.css?v=60" />
+  <link rel="stylesheet" href="/styles.css?v=62" />
 </head>
 <body>
   <div class="aurora" aria-hidden="true"></div>
@@ -145,6 +145,51 @@
                     <option value="4" data-i18n="home.durationOver60">60 分钟以上</option>
                   </select>
                 </div>
+              </div>
+            </div>
+
+            <div class="panel-bar-actions cover-tr-actions">
+              <div id="coverModeMenu" class="header-pop-menu">
+                <button
+                  id="coverModeBtn"
+                  type="button"
+                  class="header-btn header-pop-trigger"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  aria-label="封面翻译"
+                  data-i18n-aria-label="coverTr.modeAria"
+                >封面翻译：悬停时翻译</button>
+                <div id="coverModePop" class="hud-pop hud-pop-down">
+                  <div class="hud-pop-section" data-mirror="coverModeSelect" data-close-on-pick>
+                    <div class="hud-opt-list" role="listbox" aria-label="封面翻译" data-i18n-aria-label="coverTr.modeAria"></div>
+                  </div>
+                </div>
+                <select id="coverModeSelect" hidden aria-hidden="true">
+                  <option value="off" data-i18n="coverTr.modeOff">封面翻译：关</option>
+                  <option value="hover" data-i18n="coverTr.modeHover">封面翻译：悬停时翻译</option>
+                  <option value="all" data-i18n="coverTr.modeAll">封面翻译：全部翻译</option>
+                </select>
+              </div>
+
+              <div id="coverDisplayMenu" class="header-pop-menu">
+                <button
+                  id="coverDisplayBtn"
+                  type="button"
+                  class="header-btn header-pop-trigger"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  aria-label="封面译文显示方式"
+                  data-i18n-aria-label="coverTr.displayAria"
+                >译文：悬停时显示</button>
+                <div id="coverDisplayPop" class="hud-pop hud-pop-down">
+                  <div class="hud-pop-section" data-mirror="coverDisplaySelect" data-close-on-pick>
+                    <div class="hud-opt-list" role="listbox" aria-label="封面译文显示方式" data-i18n-aria-label="coverTr.displayAria"></div>
+                  </div>
+                </div>
+                <select id="coverDisplaySelect" hidden aria-hidden="true">
+                  <option value="hover" data-i18n="coverTr.displayHover">译文：悬停时显示</option>
+                  <option value="always" data-i18n="coverTr.displayAlways">译文：直接显示</option>
+                </select>
               </div>
             </div>
           </div>
@@ -797,6 +842,6 @@
   </div>
 
   <script src="/vendor/dash.all.min.js"></script>
-  <script type="module" src="/app.js?v=76"></script>
+  <script type="module" src="/app.js?v=79"></script>
 </body>
 </html>

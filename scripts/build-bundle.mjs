@@ -100,6 +100,21 @@ if (fs.existsSync(path.join(dashDir, dashKeep))) {
   console.log('  kept dashjs/' + dashKeep.replace(/\\/g, '/'));
 }
 
+step('Trimming ONNX Runtime Web to the files the page loads');
+// src/server.js serves only these three from node_modules/onnxruntime-web/dist (the single-threaded WASM backend);
+// the package also carries WebGPU / WebGL / threaded builds and source maps, well over 100 MB.
+const ortDir = path.join(appDir, 'node_modules', 'onnxruntime-web');
+const ortKeep = ['ort.wasm.bundle.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm'];
+if (fs.existsSync(path.join(ortDir, 'dist', ortKeep[0]))) {
+  const kept = ortKeep.map((name) => [name, fs.readFileSync(path.join(ortDir, 'dist', name))]);
+  for (const name of fs.readdirSync(ortDir)) {
+    if (!/^(package\.json|LICENSE.*)$/i.test(name)) fs.rmSync(path.join(ortDir, name), { recursive: true, force: true });
+  }
+  fs.mkdirSync(path.join(ortDir, 'dist'), { recursive: true });
+  for (const [name, data] of kept) fs.writeFileSync(path.join(ortDir, 'dist', name), data);
+  console.log('  kept onnxruntime-web/dist/{' + ortKeep.join(', ') + '}');
+}
+
 step('Bundling Node.js runtime');
 const runtimeDir = path.join(appDir, 'runtime');
 fs.mkdirSync(runtimeDir, { recursive: true });

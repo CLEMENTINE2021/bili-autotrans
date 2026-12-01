@@ -15,6 +15,7 @@ import { createAuthManager, DEFAULT_AUTH_CACHE_FILE, fetchBiliNavProfile } from 
 import { listBrowserCookieSources, readBilibiliCookieCandidates } from './bilibili/browserCookies.js';
 import { createGpuComponent } from './bilibili/gpu.js';
 import { createModelManager, isModelNotInstalledError } from './bilibili/models.js';
+import { createOcrComponent } from './bilibili/ocr.js';
 import {
   getDefaultCookies,
   getUserAgentHeaders,
@@ -45,6 +46,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const DASHJS_FILE = path.join(ROOT_DIR, 'node_modules/dashjs/dist/modern/umd/dash.all.min.js');
+const ORT_DIR = path.join(ROOT_DIR, 'node_modules/onnxruntime-web/dist');
+// The only ONNX Runtime Web files the page loads (single-threaded WASM backend).
+const ORT_FILES = new Set(['ort.wasm.bundle.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']);
+const COVER_HOST_PATTERN = /^[a-z0-9-]+\.hdslb\.com$/i;
+const MAX_COVER_BYTES = 3 * 1024 * 1024;
 
 const DEFAULT_HOST = process.env.HOST || '127.0.0.1';
 const DEFAULT_PORT = Number.parseInt(process.env.PORT || '3100', 10);
@@ -59,6 +65,9 @@ const MIME_TYPES = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 class SessionStore {
@@ -380,12 +389,51 @@ async function serveStaticFile(res, filePath, { maxAgeSeconds = 0 } = {}) {
   }
 }
 
+/**
+ * Same-origin copy of a Bilibili cover so the page can read its pixels (the CDN sends no CORS headers).
+ * Only https://*.hdslb.com images are fetched, at a reduced size, and never more than MAX_COVER_BYTES.
+ */
+async function handleCoverProxy(res, rawUrl) {
+  let target;
+  try {
+    target = new URL(rawUrl);
+  } catch {
+    sendText(res, 400, 'Invalid cover URL');
+    return;
+  }
+  if (target.protocol !== 'https:' || !COVER_HOST_PATTERN.test(target.hostname) || target.username || target.password) {
+    sendText(res, 400, 'Only Bilibili cover images can be fetched');
+    return;
+  }
+  // The CDN resizes on request ("<file>@640w_360h_1c.jpg"); keep a user-supplied size, otherwise ask for 640 px.
+  // The same 16:9 crop the cards display, so boxes found in it line up with the visible image.
+  if (!target.pathname.includes('@')) target.pathname = `${target.pathname}@640w_360h_1c.jpg`;
+  const upstream = await fetch(target, {
+    headers: { Referer: 'https://www.bilibili.com/', 'User-Agent': 'Mozilla/5.0' },
+    redirect: 'error',
+    signal: AbortSignal.timeout(15000),
+  });
+  const type = upstream.headers.get('content-type') || '';
+  if (!upstream.ok || !type.startsWith('image/')) {
+    sendText(res, 502, 'Cover not available');
+    return;
+  }
+  const body = Buffer.from(await upstream.arrayBuffer());
+  if (body.length > MAX_COVER_BYTES) {
+    sendText(res, 502, 'Cover too large');
+    return;
+  }
+  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400' });
+  res.end(body);
+}
+
 export function createAppServer({
   host = DEFAULT_HOST,
   port = DEFAULT_PORT,
   translator = defaultTranslator,
   asrService = defaultAsrService,
   gpuComponent = null,
+  ocrComponent = null,
   extractVideoFn = extractBilibiliVideo,
   fetchSubtitlesFn = fetchVideoSubtitles,
   searchVideosFn = searchVideos,
@@ -398,7 +446,7 @@ export function createAppServer({
 } = {}) {
   const auth = authManager || createAuthManager({ persistPath: authPersistPath, fetcher: authFetcher });
   const authReady = auth.load();
-  const models = createModelManager({ asrService, translator, gpuComponent });
+  const models = createModelManager({ asrService, translator, gpuComponent, ocrComponent });
   const verifyBrowserCookie = verifyCookieFn || ((cookie) => fetchBiliNavProfile(cookie, { fetcher: authFetcher }));
 
   /**
@@ -954,6 +1002,32 @@ export function createAppServer({
         return;
       }
 
+      if (req.method === 'GET' && pathname.startsWith('/vendor/ort/')) {
+        const name = pathname.slice('/vendor/ort/'.length);
+        if (!ORT_FILES.has(name)) {
+          sendText(res, 404, 'Not found');
+          return;
+        }
+        await serveStaticFile(res, path.join(ORT_DIR, name), { maxAgeSeconds: 86400 });
+        return;
+      }
+
+      if (req.method === 'GET' && pathname.startsWith('/api/ocr/files/')) {
+        if (!ocrComponent) {
+          sendText(res, 404, 'Not found');
+          return;
+        }
+        // Throws ModelNotInstalledError (answered with 409) until the model has been downloaded.
+        const file = ocrComponent.fileFor(pathname.slice('/api/ocr/files/'.length));
+        await serveStaticFile(res, file, { maxAgeSeconds: 3600 });
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/cover') {
+        await handleCoverProxy(res, reqUrl.searchParams.get('url') || '');
+        return;
+      }
+
       if (req.method === 'GET' && pathname === '/vendor/dash.all.min.js') {
         await serveStaticFile(res, DASHJS_FILE, { maxAgeSeconds: 86400 });
         return;
@@ -1008,12 +1082,14 @@ export function startServer({ host = DEFAULT_HOST, port = DEFAULT_PORT, onListen
     transcriptCacheDir: DEFAULT_ASR_TRANSCRIPT_CACHE_DIR,
   });
   const gpuComponent = createGpuComponent({ reloadRuntime: () => persistentTranslator.reloadModel() });
+  const ocrComponent = createOcrComponent();
   const server = createAppServer({
     host,
     port,
     translator: persistentTranslator,
     asrService: persistentAsrService,
     gpuComponent,
+    ocrComponent,
     authPersistPath: DEFAULT_AUTH_CACHE_FILE,
   });
   const shutdown = () => {

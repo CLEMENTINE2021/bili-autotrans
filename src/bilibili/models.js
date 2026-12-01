@@ -6,7 +6,7 @@
  * `ModelNotInstalledError` so the UI can point the user at the model manager.
  */
 
-export const MODEL_CATEGORIES = ['asr', 'translate', 'gpu'];
+export const MODEL_CATEGORIES = ['asr', 'translate', 'ocr', 'gpu'];
 
 export class ModelNotInstalledError extends Error {
   constructor(category, message) {
@@ -26,8 +26,8 @@ export function isModelNotInstalledError(err) {
  *   getModelInfo(), installModel(), uninstallModel() and cancelInstall(). The GPU component is optional, and
  *   its category is left out when getModelInfo() returns null (platform without a GPU build).
  */
-export function createModelManager({ asrService, translator, gpuComponent = null }) {
-  const owners = { asr: asrService, translate: translator, gpu: gpuComponent };
+export function createModelManager({ asrService, translator, gpuComponent = null, ocrComponent = null }) {
+  const owners = { asr: asrService, translate: translator, ocr: ocrComponent, gpu: gpuComponent };
 
   function ownerFor(modelId) {
     for (const category of MODEL_CATEGORIES) {
@@ -44,7 +44,7 @@ export function createModelManager({ asrService, translator, gpuComponent = null
     for (const category of MODEL_CATEGORIES) {
       const info = owners[category]?.getModelInfo?.();
       if (info) result.push({ id: category, models: [info] });
-      else if (category !== 'gpu') result.push({ id: category, models: [] });
+      else if (category !== 'gpu' && category !== 'ocr') result.push({ id: category, models: [] });
     }
     return result;
   }

@@ -1,0 +1,311 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+
+import { createCoverTranslator, layoutBlock, normalizeCoverSettings } from '../public/coverTranslate.js';
+import {
+  ctcDecode,
+  dbPostprocess,
+  groupLines,
+  parseDictText,
+  planDetResize,
+  planRecWidth,
+  scaleBoxes,
+  toDetTensor,
+} from '../public/ocrCore.js';
+import { createOcrComponent, parseCharacterDict } from '../src/bilibili/ocr.js';
+import { isModelNotInstalledError } from '../src/bilibili/models.js';
+
+test('planDetResize keeps the aspect ratio on a multiple of 32 and caps the long side', () => {
+  assert.deepEqual(planDetResize(640, 360), { width: 640, height: 352 });
+  const big = planDetResize(3840, 2160);
+  assert.ok(Math.max(big.width, big.height) <= 960);
+  assert.equal(big.width % 32, 0);
+  assert.equal(big.height % 32, 0);
+  assert.ok(planDetResize(20, 20).width >= 32);
+});
+
+test('toDetTensor writes normalized BGR planes', () => {
+  const rgba = new Uint8ClampedArray([255, 0, 0, 255]); // one red pixel
+  const out = toDetTensor(rgba, 1, 1);
+  assert.equal(out.length, 3);
+  assert.ok(out[0] < 0, 'blue plane is below the mean');
+  assert.ok(out[2] > 1, 'red plane is above the mean');
+});
+
+test('dbPostprocess finds text blocks, drops weak and tiny ones, and grows boxes by the unclip distance', () => {
+  const w = 40;
+  const h = 20;
+  const prob = new Float32Array(w * h);
+  const fill = (x0, y0, x1, y1, v) => {
+    for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) prob[y * w + x] = v;
+  };
+  fill(10, 8, 29, 11, 0.9); // a text line
+  fill(2, 2, 3, 3, 0.9); // too small
+  fill(2, 15, 12, 18, 0.45); // above the threshold but below the box score
+  const boxes = dbPostprocess(prob, w, h);
+  assert.equal(boxes.length, 1);
+  assert.ok(boxes[0].x0 < 10 && boxes[0].x1 > 30, 'box is wider than the core');
+  assert.ok(boxes[0].score > 0.85);
+});
+
+test('dbPostprocess returns boxes in reading order', () => {
+  const w = 60;
+  const h = 40;
+  const prob = new Float32Array(w * h);
+  const fill = (x0, y0, x1, y1) => {
+    for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) prob[y * w + x] = 0.95;
+  };
+  fill(30, 25, 50, 30); // lower
+  fill(34, 5, 55, 10); // upper right
+  fill(4, 5, 20, 10); // upper left
+  const boxes = dbPostprocess(prob, w, h);
+  assert.deepEqual(boxes.map((b) => Math.round(b.x0 / 10)), [0, 3, 3]);
+  assert.ok(boxes[0].y0 < boxes[2].y0);
+});
+
+test('scaleBoxes maps detector pixels back to the cover and clamps them', () => {
+  const [box] = scaleBoxes([{ x0: 0, y0: 0, x1: 700, y1: 100, score: 1 }], { width: 640, height: 352 }, { width: 320, height: 176 });
+  assert.equal(box.x1, 320);
+  assert.equal(box.y1, 50);
+});
+
+test('planRecWidth pads short text to 320 and stretches long text up to 3200', () => {
+  assert.equal(planRecWidth(100, 48), 320);
+  assert.equal(planRecWidth(960, 48), 960);
+  assert.equal(planRecWidth(100000, 48), 3200);
+});
+
+test('ctcDecode collapses repeats, skips blanks and averages the kept scores', () => {
+  // classes: 0 blank, 1 "a", 2 "b"
+  const steps = [
+    [0.1, 0.8, 0.1], // a
+    [0.1, 0.8, 0.1], // a (repeat)
+    [0.9, 0.05, 0.05], // blank
+    [0.1, 0.8, 0.1], // a again after a blank
+    [0.05, 0.05, 0.9], // b
+  ];
+  const data = Float32Array.from(steps.flat());
+  const out = ctcDecode(data, steps.length, 3, ['a', 'b']);
+  assert.equal(out.text, 'aab');
+  assert.ok(Math.abs(out.score - (0.8 + 0.8 + 0.9) / 3) < 1e-6);
+  assert.deepEqual(parseDictText('甲\n乙\n'), ['甲', '乙']);
+});
+
+test('groupLines merges stacked lines of equal height and keeps distant text apart', () => {
+  const line = (text, x0, y0, x1, y1) => ({ text, box: { x0, y0, x1, y1 } });
+  const groups = groupLines([
+    line('第一行', 10, 10, 110, 40),
+    line('第二行', 12, 44, 108, 74),
+    line('角落', 300, 200, 340, 220),
+  ]);
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].text, '第一行第二行');
+  assert.equal(groups[0].lineCount, 2);
+  assert.equal(groups[0].box.y1, 74);
+});
+
+test('parseCharacterDict reads quoted and plain YAML scalars and keeps the ideographic space', () => {
+  const yaml = [
+    'PostProcess:',
+    '  name: CTCLabelDecode',
+    '  character_dict:',
+    '  - 　',
+    '  - 一',
+    "  - '0'",
+    "  - ''''",
+    '  - \'"\'',
+    '  - "\\\\"',
+    '  - a',
+    'Other: 1',
+    '',
+  ].join('\n');
+  assert.deepEqual(parseCharacterDict(yaml), ['　', '一', '0', "'", '"', '\\', 'a']);
+  assert.throws(() => parseCharacterDict('A: 1\n'), /character_dict/);
+});
+
+test('layoutBlock wraps on word boundaries, stays readable and stays inside the cover', () => {
+  const cover = { width: 640, height: 360 };
+  const narrow = layoutBlock('Sorrow', { x0: 100, y0: 100, x1: 150, y1: 130 }, cover);
+  assert.deepEqual(narrow.lines, ['Sorrow'], 'a word is never split');
+  assert.ok(narrow.fontSize >= cover.width * 0.04);
+
+  const long = layoutBlock(
+    'Long live the day when the unworthy produce great works',
+    { x0: 40, y0: 20, x1: 600, y1: 120 },
+    cover,
+    2
+  );
+  assert.ok(long.lines.length >= 2);
+  for (const l of long.lines) assert.ok(!/^\s|\s$/.test(l));
+  assert.ok(long.cx > 0 && long.cx < cover.width && long.cy > 0 && long.cy < cover.height);
+
+  const edge = layoutBlock('Hello world', { x0: 0, y0: 0, x1: 40, y1: 20 }, cover);
+  assert.ok(edge.cx > 0 && edge.cy > 0, 'the centre is pushed in from the corner');
+});
+
+test('normalizeCoverSettings falls back to hover / hover for anything unknown', () => {
+  assert.deepEqual(normalizeCoverSettings(null), { mode: 'hover', display: 'hover' });
+  assert.deepEqual(normalizeCoverSettings({ mode: 'all', display: 'always' }), { mode: 'all', display: 'always' });
+  assert.deepEqual(normalizeCoverSettings({ mode: 'x', display: 7 }), { mode: 'hover', display: 'hover' });
+});
+
+function fakeElement() {
+  const listeners = new Map();
+  return {
+    classList: { add() {}, remove() {} },
+    addEventListener: (type, fn) => listeners.set(type, fn),
+    removeEventListener: (type) => listeners.delete(type),
+    querySelector: () => null,
+    appendChild() {},
+    fire(type) {
+      listeners.get(type)?.({ currentTarget: this });
+    },
+  };
+}
+
+test('cover translator reads a cover once, reports a missing model once, and skips Chinese', async () => {
+  const recognized = [];
+  let ocrError = null;
+  const ocr = {
+    recognize: async (url) => {
+      recognized.push(url);
+      if (ocrError) throw ocrError;
+      return { width: 640, height: 360, lines: [{ text: '你好世界', box: { x0: 10, y0: 10, x1: 200, y1: 50 } }] };
+    },
+    reset() {},
+  };
+  const translated = [];
+  const missing = [];
+  let lang = 'en';
+  const timers = [];
+  const translator = createCoverTranslator({
+    ocr,
+    translateTexts: async (texts) => {
+      translated.push(...texts);
+      return texts.map(() => 'Hello world');
+    },
+    getTargetLang: () => lang,
+    onMissingModel: (category) => missing.push(category),
+    settings: { mode: 'hover', display: 'hover' },
+    root: { dataset: {} },
+    setTimer: (fn) => {
+      timers.push(fn);
+      return timers.length;
+    },
+    clearTimer: () => {},
+  });
+
+  const a = fakeElement();
+  translator.attach(a, 'https://i0.hdslb.com/bfs/archive/a.jpg');
+  a.fire('mouseenter');
+  assert.equal(timers.length, 1, 'hovering schedules the work after a short delay');
+  await timers.pop()();
+  assert.deepEqual(recognized, ['https://i0.hdslb.com/bfs/archive/a.jpg']);
+  assert.deepEqual(translated, ['你好世界']);
+
+  // Same cover on another card: the stored result is reused.
+  const a2 = fakeElement();
+  translator.attach(a2, 'https://i0.hdslb.com/bfs/archive/a.jpg');
+  a2.fire('mouseenter');
+  await timers.pop()();
+  assert.equal(recognized.length, 1);
+
+  // Missing OCR model: reported once, then no more attempts until reset().
+  ocrError = Object.assign(new Error('missing'), { code: 'MODEL_NOT_INSTALLED' });
+  const b = fakeElement();
+  translator.attach(b, 'https://i0.hdslb.com/bfs/archive/b.jpg');
+  b.fire('mouseenter');
+  await timers.pop()();
+  const c = fakeElement();
+  translator.attach(c, 'https://i0.hdslb.com/bfs/archive/c.jpg');
+  c.fire('mouseenter');
+  await timers.pop()();
+  assert.deepEqual(missing, ['ocr']);
+
+  // Chinese site language: nothing is scheduled.
+  lang = 'zh';
+  const d = fakeElement();
+  translator.attach(d, 'https://i0.hdslb.com/bfs/archive/d.jpg');
+  d.fire('mouseenter');
+  assert.equal(timers.length, 0);
+});
+
+function tarEntry(name, data) {
+  const header = Buffer.alloc(512);
+  header.write(name, 0, 100, 'utf8');
+  header.write('0000644\0', 100);
+  header.write('0000000\0', 108);
+  header.write('0000000\0', 116);
+  header.write(`${data.length.toString(8).padStart(11, '0')}\0`, 124);
+  header.write('00000000000\0', 136);
+  header.write('        ', 148);
+  header.write('0', 156);
+  header.write('ustar\0', 257);
+  header.write('00', 263);
+  let sum = 0;
+  for (const byte of header) sum += byte;
+  header.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148);
+  const padded = Buffer.alloc(Math.ceil(data.length / 512) * 512);
+  data.copy(padded);
+  return Buffer.concat([header, padded]);
+}
+
+function archive(entries) {
+  return Buffer.concat([...entries.map(([n, d]) => tarEntry(n, Buffer.from(d))), Buffer.alloc(1024)]);
+}
+
+test('OCR component downloads both archives, verifies them and keeps only the model files and dictionary', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ocr-test-'));
+  try {
+    const det = archive([
+      ['PP-OCRv5_mobile_det_onnx_infer/inference.onnx', 'DETMODEL'],
+      ['PP-OCRv5_mobile_det_onnx_infer/inference.yml', 'ignored'],
+      ['PP-OCRv5_mobile_det_onnx_infer/.cache/huggingface/download/inference.onnx.metadata', 'junk'],
+    ]);
+    const rec = archive([
+      ['PP-OCRv5_mobile_rec_onnx_infer/inference.onnx', 'RECMODEL'],
+      ['PP-OCRv5_mobile_rec_onnx_infer/inference.yml', 'PostProcess:\n  character_dict:\n  - 甲\n  - 乙\n'],
+    ]);
+    const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+    const parts = [
+      { key: 'det', archive: 'det.tar', sha256: sha(det), bytes: det.length },
+      { key: 'rec', archive: 'rec.tar', sha256: sha(rec), bytes: rec.length },
+    ];
+    const bodies = { '/det.tar': det, '/rec.tar': rec };
+    const fetchFn = async (url) => {
+      const body = bodies[new URL(url).pathname];
+      return new Response(body, { status: body ? 200 : 404, headers: { 'content-length': String(body?.length || 0) } });
+    };
+
+    const component = createOcrComponent({ dataDir: dir, fetchFn, baseUrl: 'https://models.test', parts });
+    assert.equal(component.getModelInfo().installed, false);
+    assert.throws(() => component.fileFor('det.onnx'), (err) => isModelNotInstalledError(err) && err.category === 'ocr');
+    assert.throws(() => component.fileFor('../x'), /未知/);
+
+    const info = await component.installModel();
+    assert.equal(info.installed, true);
+    assert.equal(await fs.readFile(component.fileFor('det.onnx'), 'utf8'), 'DETMODEL');
+    assert.equal(await fs.readFile(component.fileFor('rec.onnx'), 'utf8'), 'RECMODEL');
+    assert.equal(await fs.readFile(component.fileFor('dict.txt'), 'utf8'), '甲\n乙\n');
+
+    await component.uninstallModel();
+    assert.equal(component.getModelInfo().installed, false);
+
+    // A tampered archive is rejected and leaves nothing behind.
+    const tampered = createOcrComponent({
+      dataDir: dir,
+      fetchFn,
+      baseUrl: 'https://models.test',
+      parts: [{ ...parts[0], sha256: 'f'.repeat(64) }, parts[1]],
+    });
+    await assert.rejects(tampered.installModel(), /校验失败/);
+    assert.equal(tampered.getModelInfo().installed, false);
+    assert.match(tampered.getModelInfo().error, /校验失败/);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});

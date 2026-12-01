@@ -36,6 +36,8 @@ for (const [label, p] of [
   ['launcher', path.join(appDir, 'src', 'launcher.js')],
   ['front end', path.join(appDir, 'public', 'index.html')],
   ['dash.js', path.join(appDir, 'node_modules', 'dashjs', 'dist', 'modern', 'umd', 'dash.all.min.js')],
+  ['ONNX Runtime Web (wasm)', path.join(appDir, 'node_modules', 'onnxruntime-web', 'dist', 'ort-wasm-simd-threaded.wasm')],
+  ['ONNX Runtime Web (loader)', path.join(appDir, 'node_modules', 'onnxruntime-web', 'dist', 'ort.wasm.bundle.min.mjs')],
 ]) {
   if (fs.existsSync(p)) ok(`${label} present`);
   else fail(`${label} missing: ${p}`);
@@ -87,7 +89,7 @@ if (status) {
   ok('launcher serves /api/status');
   if (status.translator && status.asr) ok('translator and ASR services report status');
   else fail('status is missing translator/asr sections');
-  for (const p of ['/', '/vendor/dash.all.min.js']) {
+  for (const p of ['/', '/vendor/dash.all.min.js', '/vendor/ort/ort.wasm.bundle.min.mjs', '/vendor/ort/ort-wasm-simd-threaded.wasm']) {
     try {
       const res = await fetch(`http://127.0.0.1:${PORT}${p}`, { signal: AbortSignal.timeout(5000) });
       if (res.status === 200) ok(`GET ${p} -> 200`);
