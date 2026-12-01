@@ -65,7 +65,7 @@ It holds the models, the translation and speech-to-text caches, and your saved B
 
 **Upgrading from v0.1.0** (published as "PipePipe BiliWeb Player"): your data is moved to the new directory automatically on first launch, so the models are not downloaded again.
 
-Translation runs on the CPU on Windows and Linux, and on the GPU through Metal on Apple silicon.
+Translation runs on the CPU by default, and on the GPU through Metal on Apple silicon. On Windows and Linux (x64) you can add GPU acceleration afterwards: open **Models** and install **GPU acceleration** (Vulkan, works with NVIDIA, AMD and Intel graphics, about 73 MB). It is downloaded from the npm registry, checked against the checksum in `package-lock.json`, and stored in the data directory, so the installer stays small. Installing or removing it reloads the translation model; no restart is needed. If the npm registry is slow or blocked for you, set `BILI_AUTOTRANS_NPM_REGISTRY` to a mirror.
 
 ## Run from source
 
@@ -83,6 +83,7 @@ Then open <http://127.0.0.1:3100>. When run from source, data is kept in `./.cac
 | `PORT`, `HOST` | listen address (default `127.0.0.1:3100`) |
 | `BILI_AUTOTRANS_DATA_DIR` | where models, caches and the saved login are stored |
 | `FFMPEG_BIN` | path to the ffmpeg binary to use |
+| `BILI_AUTOTRANS_NPM_REGISTRY` | npm mirror used to download the optional GPU component |
 | `HF_ENDPOINT` | Hugging Face mirror used for model downloads |
 | `BILIBILI_COOKIE` | optional Bilibili cookie (`SESSDATA`) for subtitles |
 

@@ -14,6 +14,7 @@ import {
   createAsrService,
   getAsrModelPaths,
   isAsrModelsDownloaded,
+  requireAsrModels,
   measureVisualWeight,
   pickAudioStreamForAsr,
   splitAsrResultIntoCues,
@@ -92,6 +93,7 @@ import {
   ensureGgufModel,
   isGgufModelDownloaded,
   needsTranslation,
+  requireGgufModel,
   normalizeTranslationKey,
   resolveTargetLanguage,
   splitPreservedSegments,
@@ -4266,5 +4268,169 @@ test('persistent SQLite translation cache and ASR transcript cache survive resta
     await asr3.shutdown();
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+
+test('translator never downloads implicitly and installs / uninstalls its model on request', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bili-translate-model-'));
+  const savedBaseUrl = process.env.TRANSLATOR_BASE_URL;
+  const savedModelPath = process.env.LLAMA_MODEL_PATH;
+  delete process.env.TRANSLATOR_BASE_URL;
+  delete process.env.LLAMA_MODEL_PATH;
+  try {
+    await assert.rejects(requireGgufModel(tmpDir), (err) => err.code === 'MODEL_NOT_INSTALLED' && err.category === 'translate');
+
+    let releaseDownload;
+    const disposed = [];
+    const translator = createTranslator({
+      cacheDir: tmpDir,
+      loadPipeline: async (cacheDir) => {
+        await requireGgufModel(cacheDir);
+        const runner = async (batch) => batch.map(() => ({ translation_text: 'hello world' }));
+        runner.dispose = async () => { disposed.push(true); };
+        return runner;
+      },
+      installGgufFn: async (cacheDir, _explicit, { onProgress, signal }) => {
+        onProgress({ receivedBytes: 50, totalBytes: 100, percent: 50, file: 'model.gguf' });
+        await new Promise((resolve, reject) => {
+          releaseDownload = resolve;
+          signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true });
+        });
+        const target = path.join(cacheDir, 'Index-Translate-2B.Q4_K_M.gguf');
+        await fs.writeFile(target, 'gguf-bytes');
+        return target;
+      },
+    });
+
+    assert.equal(translator.getModelInfo().state, 'not_installed');
+    await assert.rejects(
+      translator.translateTexts(['你好世界'], { targetLang: 'en' }),
+      (err) => err.code === 'MODEL_NOT_INSTALLED'
+    );
+    assert.equal(translator.getStatus().state, 'not_installed');
+    assert.equal(translator.getStatus().errorCode, 'MODEL_NOT_INSTALLED');
+
+    // cancel an install in progress
+    const cancelled = translator.installModel();
+    assert.equal(translator.getModelInfo().state, 'downloading');
+    assert.equal(translator.getModelInfo().download.percent, 50);
+    translator.cancelInstall();
+    await assert.rejects(cancelled);
+    assert.equal(translator.getModelInfo().state, 'not_installed');
+    assert.equal(translator.getModelInfo().error, null);
+
+    // full install, then use, then uninstall
+    const installing = translator.installModel();
+    assert.equal(translator.installModel(), installing, 'concurrent installs share one download');
+    await new Promise((r) => setImmediate(r));
+    releaseDownload();
+    await installing;
+    assert.equal(translator.getModelInfo().installed, true);
+    const result = await translator.translateTexts(['你好世界'], { targetLang: 'en' });
+    assert.equal(result.translations[0], 'hello world');
+    assert.equal(translator.getModelInfo().state, 'in_use');
+
+    await translator.uninstallModel();
+    assert.equal(disposed.length, 1);
+    assert.equal(translator.getModelInfo().state, 'not_installed');
+    assert.equal(isGgufModelDownloaded(tmpDir), false);
+
+    const external = createTranslator({ cacheDir: tmpDir, engine: 'openai', baseUrl: 'http://127.0.0.1:1' });
+    assert.equal(external.getModelInfo().managed, false);
+    assert.equal(external.getModelInfo().installed, true);
+    await assert.rejects(external.uninstallModel());
+  } finally {
+    if (savedBaseUrl !== undefined) process.env.TRANSLATOR_BASE_URL = savedBaseUrl;
+    if (savedModelPath !== undefined) process.env.LLAMA_MODEL_PATH = savedModelPath;
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('ASR service reports a missing model on jobs and installs / uninstalls model files', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bili-asr-model-'));
+  try {
+    await assert.rejects(requireAsrModels(tmpDir), (err) => err.code === 'MODEL_NOT_INSTALLED' && err.category === 'asr');
+
+    const service = createAsrService({
+      cacheDir: tmpDir,
+      idleTimeoutMs: 0,
+      installModelsFn: async (cacheDir, { onProgress }) => {
+        const paths = getAsrModelPaths(cacheDir);
+        await fs.mkdir(paths.senseVoiceDir, { recursive: true });
+        onProgress({ receivedBytes: 1, totalBytes: 2, percent: 50, file: 'model.int8.onnx' });
+        await fs.writeFile(paths.vadModelPath, 'vad');
+        await fs.writeFile(paths.senseVoiceModelPath, 'model');
+        await fs.writeFile(paths.tokensPath, 'tokens');
+        return paths;
+      },
+    });
+
+    const job = service.startJob({ duration: 10, bvid: 'BV1xx411c7mD', cid: 1 });
+    for (let i = 0; i < 50 && job.state !== 'error'; i += 1) {
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    const status = service.formatJobStatus(job, 0);
+    assert.equal(status.state, 'error');
+    assert.equal(status.errorCode, 'MODEL_NOT_INSTALLED');
+    assert.equal(service.getModelInfo().state, 'not_installed');
+
+    await service.installModel();
+    assert.equal(isAsrModelsDownloaded(tmpDir), true);
+    assert.equal(service.getModelInfo().state, 'installed');
+    assert.ok(service.getModelInfo().sizeBytes > 0);
+
+    await service.uninstallModel();
+    assert.equal(isAsrModelsDownloaded(tmpDir), false);
+    assert.equal(service.getModelInfo().state, 'not_installed');
+    assert.deepEqual(await fs.readdir(tmpDir), []);
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('/api/models lists categories, guards writes, and /api/translate reports a missing model', async () => {
+  const calls = [];
+  const makeOwner = (id, category) => ({
+    getModelInfo: () => ({ id, category, name: id, managed: true, installed: false, state: 'not_installed', sizeBytes: 1 }),
+    installModel: async () => { calls.push(['install', id]); },
+    uninstallModel: async () => { calls.push(['uninstall', id]); },
+    cancelInstall: () => { calls.push(['cancel', id]); },
+  });
+  const { ModelNotInstalledError } = await import('../src/bilibili/models.js');
+  const translator = {
+    ...makeOwner('tr-model', 'translate'),
+    getStatus: () => ({ state: 'not_installed' }),
+    translateTexts: async () => { throw new ModelNotInstalledError('translate', '未安装翻译模型'); },
+  };
+  const asrService = { ...makeOwner('asr-model', 'asr'), getModelStatus: () => ({}) };
+  const server = createAppServer({ host: '127.0.0.1', port: 0, translator, asrService });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = (url, body, headers = {}) => fetch(`${base}${url}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+  try {
+    const list = await (await fetch(`${base}/api/models`)).json();
+    assert.deepEqual(list.categories.map((c) => [c.id, c.models.map((m) => m.id)]), [['asr', ['asr-model']], ['translate', ['tr-model']]]);
+
+    assert.equal((await post('/api/models/install', { id: 'tr-model' }, { Origin: 'https://evil.example' })).status, 403);
+    assert.equal(calls.length, 0);
+
+    assert.equal((await post('/api/models/install', { id: 'tr-model' })).status, 200);
+    assert.equal((await post('/api/models/cancel', { id: 'tr-model' })).status, 200);
+    assert.equal((await post('/api/models/uninstall', { id: 'asr-model' })).status, 200);
+    assert.equal((await post('/api/models/uninstall', { id: 'nope' })).status, 404);
+    assert.deepEqual(calls, [['install', 'tr-model'], ['cancel', 'tr-model'], ['uninstall', 'asr-model']]);
+
+    const tr = await post('/api/translate', { texts: ['你好'], targetLang: 'en' });
+    const trJson = await tr.json();
+    assert.equal(tr.status, 409);
+    assert.equal(trJson.code, 'MODEL_NOT_INSTALLED');
+    assert.equal(trJson.category, 'translate');
+  } finally {
+    server.close();
   }
 });

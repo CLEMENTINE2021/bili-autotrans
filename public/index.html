@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bili AutoTrans</title>
-  <link rel="stylesheet" href="/styles.css?v=52" />
+  <link rel="stylesheet" href="/styles.css?v=53" />
 </head>
 <body>
   <div class="aurora" aria-hidden="true"></div>
@@ -27,7 +27,14 @@
       </form>
 
       <div class="header-actions">
-        <span id="translatorModelStatus" class="status-tag hidden" aria-live="polite"></span>
+        <button id="translatorModelStatus" type="button" class="status-tag translator-status hidden" aria-live="polite" disabled></button>
+        <button
+          id="modelManagerBtn"
+          type="button"
+          class="header-btn model-header-btn"
+          title="管理本地语音转文字和翻译模型"
+          data-i18n-title="models.headerBtnTitle"
+        ><span id="modelManagerBtnText">模型</span></button>
         <div id="siteLangMenu" class="header-pop-menu">
           <button
             id="siteLangBtn"
@@ -597,6 +604,20 @@
     </main>
   </div>
 
+  <div id="modelModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modelModalTitle">
+    <div class="modal-dialog model-modal-dialog">
+      <div class="modal-header">
+        <h3 id="modelModalTitle" class="modal-title" data-i18n="models.title">模型管理</h3>
+        <button id="modelModalCloseBtn" type="button" class="modal-close-btn" aria-label="关闭" data-i18n-aria-label="common.close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="model-intro" data-i18n="models.intro">模型在本机运行，按需安装即可，不用的可以卸载释放空间。</p>
+        <div id="modelModalError" class="error-banner hidden" role="alert"></div>
+        <div id="modelList" class="model-categories" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
   <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
     <div class="modal-dialog auth-modal-dialog">
       <div class="modal-header">
@@ -718,6 +739,6 @@
   </div>
 
   <script src="/vendor/dash.all.min.js"></script>
-  <script type="module" src="/app.js?v=65"></script>
+  <script type="module" src="/app.js?v=67"></script>
 </body>
 </html>

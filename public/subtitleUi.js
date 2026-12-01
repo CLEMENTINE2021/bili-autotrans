@@ -1,4 +1,4 @@
-import { defaultTranslate } from './i18n.js?v=2';
+import { defaultTranslate } from './i18n.js?v=3';
 import {
   doesSubtitleTrackMatchLang,
   resolveTargetLanguage,
@@ -19,6 +19,7 @@ export function createSubtitleController({
   savePrefs,
   warmupTranslator,
   updateTranslatorTooltip,
+  openModelManager,
   t = defaultTranslate,
 }) {
   let activeTracks = [];
@@ -42,6 +43,7 @@ export function createSubtitleController({
   let asrProcessedSec = 0;
   let asrDurationSec = 0;
   let asrError = null;
+  let asrErrorCode = null;
   let usingAsrSubtitles = false;
   let wireRafId = 0;
 
@@ -64,6 +66,17 @@ export function createSubtitleController({
 
   function isSiteLoggedIn() {
     return Boolean(state.siteLoggedIn || siteLoggedIn || hasCookie);
+  }
+
+  function isAsrModelMissing() {
+    return asrState === 'error' && asrErrorCode === 'MODEL_NOT_INSTALLED';
+  }
+
+  /** Called after a model was installed: restarts speech recognition that failed only because it was missing. */
+  function handleModelInstalled(category) {
+    if (category === 'asr' && usingAsrSubtitles && isAsrModelMissing()) {
+      switchToAsrMode({ forceRestart: true });
+    }
   }
 
   function isAsrBusy() {
@@ -95,6 +108,7 @@ export function createSubtitleController({
       return t('subtitle.asrProgressReady', { count: renderer.items.length });
     }
     if (asrState === 'error') {
+      if (asrErrorCode === 'MODEL_NOT_INSTALLED') return t('subtitle.asrModelMissing');
       return t('subtitle.asrProgressError', { error: asrError || t('subtitle.asrErrorGeneric') });
     }
     if (asrState === 'cancelled') {
@@ -544,7 +558,11 @@ export function createSubtitleController({
         : t('subtitle.asrDesc');
       if (elements.lmtAsrRetryBtn) {
         elements.lmtAsrRetryBtn.classList.toggle('hidden', !inAsr || busy);
-        elements.lmtAsrRetryBtn.textContent = asrState === 'error' ? t('subtitle.asrRetryError') : t('subtitle.asrRetry');
+        elements.lmtAsrRetryBtn.textContent = isAsrModelMissing()
+          ? t('subtitle.asrInstallModel')
+          : asrState === 'error'
+            ? t('subtitle.asrRetryError')
+            : t('subtitle.asrRetry');
       }
     }
 
@@ -784,6 +802,7 @@ export function createSubtitleController({
     asrProcessedSec = 0;
     asrDurationSec = 0;
     asrError = null;
+    asrErrorCode = null;
     usingAsrSubtitles = false;
 
     activeTracks = [];
@@ -824,6 +843,7 @@ export function createSubtitleController({
           asrProcessedSec = Number(a.processedSec) || 0;
           asrDurationSec = Number(a.durationSec) || 0;
           asrError = a.error || null;
+          asrErrorCode = a.errorCode || null;
           if (Array.isArray(a.newItems) && a.newItems.length > 0) {
             renderer.appendItems(a.newItems);
             appendTimelineRows(a.newItems);
@@ -869,6 +889,7 @@ export function createSubtitleController({
     asrSessionId = sessionId;
     asrState = 'loading';
     asrError = null;
+    asrErrorCode = null;
     updateControlsUi();
 
     try {
@@ -891,6 +912,7 @@ export function createSubtitleController({
       asrProcessedSec = Number(a.processedSec) || 0;
       asrDurationSec = Number(a.durationSec) || 0;
       asrError = a.error || null;
+      asrErrorCode = a.errorCode || null;
       if (Array.isArray(a.newItems) && a.newItems.length > 0) {
         renderer.setItems(a.newItems);
         renderTimeline(a.newItems);
@@ -903,6 +925,7 @@ export function createSubtitleController({
       if (gen !== loadGeneration) return;
       asrState = 'error';
       asrError = err.message || t('subtitle.asrStartError');
+      asrErrorCode = null;
       updateControlsUi();
     }
   }
@@ -930,6 +953,7 @@ export function createSubtitleController({
     asrProcessedSec = 0;
     asrDurationSec = 0;
     asrError = null;
+    asrErrorCode = null;
     usingAsrSubtitles = false;
 
     if (requestedLan) {
@@ -1085,7 +1109,13 @@ export function createSubtitleController({
     if (usingAsrSubtitles) switchToNativeMode();
   });
   elements.lmtModeAsrBtn?.addEventListener('click', () => switchToAsrMode());
-  elements.lmtAsrRetryBtn?.addEventListener('click', () => switchToAsrMode({ forceRestart: true }));
+  elements.lmtAsrRetryBtn?.addEventListener('click', () => {
+    if (isAsrModelMissing()) {
+      openModelManager?.('asr');
+      return;
+    }
+    switchToAsrMode({ forceRestart: true });
+  });
   elements.subtitleAsrBtn?.addEventListener('click', toggleSourceMode);
 
   elements.subtitleToggleBtn?.addEventListener('click', toggleSubtitleDisplay);
@@ -1221,5 +1251,6 @@ export function createSubtitleController({
     syncPrefsUi,
     setSiteLoginStatus,
     isUsingAsr: () => usingAsrSubtitles,
+    handleModelInstalled,
   };
 }

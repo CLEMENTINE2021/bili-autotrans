@@ -1,4 +1,4 @@
-import { defaultTranslate } from './i18n.js?v=2';
+import { defaultTranslate } from './i18n.js?v=3';
 
 function escapeRegExp(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

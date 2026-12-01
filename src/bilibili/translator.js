@@ -7,6 +7,7 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline as streamPipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { DATA_DIR } from '../paths.js';
+import { ModelNotInstalledError } from './models.js';
 import {
   CJK_RE,
   DEFAULT_TARGET_LANG,
@@ -33,6 +34,8 @@ export const DEFAULT_TRANSLATION_CACHE_DB = path.join(DATA_DIR, 'translation-cac
 const DEFAULT_BIN_DIR = path.join(ROOT_DIR, 'bin');
 const DEFAULT_GGUF_FILENAME = 'Index-Translate-2B.Q4_K_M.gguf';
 const DEFAULT_GGUF_REPO = 'IndexTeam/Index-Translate-2B-GGUF';
+export const TRANSLATE_MODEL_ID = 'index-translate-2b-q4km';
+const TRANSLATE_MODEL_APPROX_BYTES = 1312164352;
 
 /**
  * Collapses long runs of repeated Chinese laugh/filler characters so variants share one cache slot.
@@ -425,8 +428,8 @@ export async function createManagedLlamaRunner({
   }
 }
 
-export async function downloadFileWithProgress({ url, destPath, fetchFn = fetch, onProgress } = {}) {
-  const res = await fetchFn(url);
+export async function downloadFileWithProgress({ url, destPath, fetchFn = fetch, onProgress, signal } = {}) {
+  const res = await fetchFn(url, signal ? { signal } : undefined);
   if (!res.ok || !res.body) {
     throw new Error(`Failed to download ${url} (HTTP ${res.status})`);
   }
@@ -445,7 +448,12 @@ export async function downloadFileWithProgress({ url, destPath, fetchFn = fetch,
     },
   });
   try {
-    await streamPipeline(Readable.fromWeb(res.body), progressStream, fsSync.createWriteStream(tmpPath));
+    await streamPipeline(
+      Readable.fromWeb(res.body),
+      progressStream,
+      fsSync.createWriteStream(tmpPath),
+      ...(signal ? [{ signal }] : [])
+    );
     if (receivedBytes <= 0 || (totalBytes > 0 && receivedBytes !== totalBytes)) {
       throw new Error(`Incomplete download for ${url} (${receivedBytes}/${totalBytes || '?'} bytes)`);
     }
@@ -489,6 +497,7 @@ export async function ensureGgufModel(
     hfEndpoint = process.env.HF_ENDPOINT || 'https://huggingface.co',
     fetchFn = fetch,
     onProgress,
+    signal,
   } = {}
 ) {
   if (explicitModelPath && (await hasNonEmptyFile(explicitModelPath))) {
@@ -502,7 +511,19 @@ export async function ensureGgufModel(
 
   const hfBase = String(hfEndpoint || 'https://huggingface.co').replace(/\/+$/, '');
   const url = `${hfBase}/${DEFAULT_GGUF_REPO}/resolve/main/${DEFAULT_GGUF_FILENAME}`;
-  return downloadFileWithProgress({ url, destPath: targetPath, fetchFn, onProgress });
+  return downloadFileWithProgress({ url, destPath: targetPath, fetchFn, onProgress, signal });
+}
+
+/** Resolves the GGUF path without downloading; throws ModelNotInstalledError when it is missing. */
+export async function requireGgufModel(cacheDir, explicitModelPath = '') {
+  if (explicitModelPath && (await hasNonEmptyFile(explicitModelPath))) {
+    return explicitModelPath;
+  }
+  const targetPath = path.join(cacheDir, DEFAULT_GGUF_FILENAME);
+  if (await hasNonEmptyFile(targetPath)) {
+    return targetPath;
+  }
+  throw new ModelNotInstalledError('translate', '未安装翻译模型，请先在模型管理中安装');
 }
 
 async function defaultLoadNodeLlamaModule() {
@@ -657,9 +678,7 @@ async function defaultLoadPipeline(cacheDir, options = {}) {
     }
   }
 
-  const ggufPath = await ensureGgufModel(cacheDir, explicitGguf, {
-    onProgress: options.onProgress,
-  });
+  const ggufPath = await requireGgufModel(cacheDir, explicitGguf);
   return createNodeLlamaRunner({
     modelPath: ggufPath,
     requestedGpu: requestedDevice,
@@ -681,8 +700,13 @@ export function createTranslator({
   ggufModelPath,
   idleUnloadMs = 0,
   loadPipeline = defaultLoadPipeline,
+  installGgufFn = ensureGgufModel,
 } = {}) {
-  let status = 'idle'; // idle | downloading | loading | ready | error
+  let status = 'idle'; // idle | not_installed | downloading | loading | ready | error
+  let lastErrorCode = null;
+  let installPromise = null;
+  let installAbort = null;
+  let installError = null;
   let lastError = null;
   let activeBackend = 'node-llama-cpp';
   let activeDevice = device || process.env.TRANSLATOR_DEVICE || 'auto';
@@ -839,6 +863,7 @@ export function createTranslator({
     if (!pipelinePromise) {
       status = 'loading';
       lastError = null;
+      lastErrorCode = null;
       fallbackReason = null;
       const onProgress = ({ receivedBytes, totalBytes, percent, file }) => {
         status = 'downloading';
@@ -874,9 +899,14 @@ export function createTranslator({
           return fn;
         })
         .catch((err) => {
-          resetDownloadState();
-          status = 'error';
+          if (!installPromise) resetDownloadState();
+          status = installPromise
+            ? 'downloading'
+            : err?.code === 'MODEL_NOT_INSTALLED'
+              ? 'not_installed'
+              : 'error';
           lastError = err?.message || String(err);
+          lastErrorCode = err?.code || null;
           pipelinePromise = null;
           loadedRunner = null;
           throw err;
@@ -1082,6 +1112,139 @@ export function createTranslator({
     return runExclusive(() => ensurePipeline()).catch(() => null);
   }
 
+  function getExplicitModelPath() {
+    return ggufModelPath || process.env.LLAMA_MODEL_PATH || '';
+  }
+
+  function usesExternalService() {
+    const effectiveEngine = engine || process.env.TRANSLATOR_ENGINE || 'auto';
+    const effectiveBaseUrl = baseUrl ?? process.env.TRANSLATOR_BASE_URL ?? '';
+    return effectiveEngine === 'openai' || (effectiveEngine === 'auto' && Boolean(effectiveBaseUrl));
+  }
+
+  function managedModelPath() {
+    return path.join(cacheDir, DEFAULT_GGUF_FILENAME);
+  }
+
+  function getModelInfo() {
+    const explicitPath = getExplicitModelPath();
+    const external = usesExternalService();
+    const managed = !external && !explicitPath;
+    const filePath = explicitPath || managedModelPath();
+    let sizeBytes = 0;
+    try {
+      const st = fsSync.statSync(filePath);
+      if (st.isFile()) sizeBytes = st.size;
+    } catch {
+      // not on disk
+    }
+    const installed = external || sizeBytes > 0;
+    let state = installed ? 'installed' : 'not_installed';
+    if (installPromise) state = 'downloading';
+    else if (installed && loadedRunner) state = 'in_use';
+    return {
+      id: TRANSLATE_MODEL_ID,
+      category: 'translate',
+      name: 'Index-Translate-2B (Q4_K_M)',
+      repo: DEFAULT_GGUF_REPO,
+      managed,
+      external,
+      installed,
+      state,
+      sizeBytes: sizeBytes || TRANSLATE_MODEL_APPROX_BYTES,
+      download: installPromise ? { ...downloadState } : null,
+      error: installError,
+    };
+  }
+
+  function installModel() {
+    const info = getModelInfo();
+    if (!info.managed) {
+      return Promise.reject(new Error('当前翻译模型由外部配置提供，无法在这里安装'));
+    }
+    if (info.installed) return Promise.resolve(info);
+    if (installPromise) return installPromise;
+
+    installAbort = new AbortController();
+    installError = null;
+    status = 'downloading';
+    lastError = null;
+    lastErrorCode = null;
+    downloadState.active = true;
+    downloadState.file = DEFAULT_GGUF_FILENAME;
+    installPromise = installGgufFn(cacheDir, '', {
+      signal: installAbort.signal,
+      onProgress: ({ receivedBytes, totalBytes, percent, file }) => {
+        downloadState.active = true;
+        downloadState.file = file || DEFAULT_GGUF_FILENAME;
+        downloadState.receivedBytes = receivedBytes;
+        downloadState.totalBytes = totalBytes;
+        downloadState.percent = percent;
+      },
+    })
+      .then(() => {
+        status = loadedRunner ? 'ready' : 'idle';
+        return getModelInfo();
+      })
+      .catch((err) => {
+        const aborted = installAbort?.signal.aborted || err?.name === 'AbortError';
+        installError = aborted ? null : err?.message || String(err);
+        status = 'idle';
+        throw err;
+      })
+      .finally(() => {
+        resetDownloadState();
+        installPromise = null;
+        installAbort = null;
+      });
+    return installPromise;
+  }
+
+  function cancelInstall() {
+    installAbort?.abort();
+  }
+
+  async function uninstallModel() {
+    const info = getModelInfo();
+    if (!info.managed) {
+      throw new Error('当前翻译模型由外部配置提供，无法在这里卸载');
+    }
+    if (installPromise) {
+      cancelInstall();
+      await installPromise.catch(() => {});
+    }
+    await runExclusive(async () => {
+      clearIdleTimer();
+      const runner = loadedRunner;
+      loadedRunner = null;
+      pipelinePromise = null;
+      if (typeof runner?.dispose === 'function') {
+        await runner.dispose();
+      }
+      const target = managedModelPath();
+      await fs.rm(target, { force: true });
+      await fs.rm(`${target}.part`, { force: true });
+      status = 'idle';
+      lastError = null;
+      lastErrorCode = null;
+      installError = null;
+    });
+  }
+
+  /** Drops the loaded model so the next request reloads it, e.g. after a GPU component is installed or removed. */
+  async function reloadModel() {
+    await runExclusive(async () => {
+      clearIdleTimer();
+      const runner = loadedRunner;
+      loadedRunner = null;
+      pipelinePromise = null;
+      if (!installPromise) status = 'idle';
+      if (typeof runner?.dispose === 'function') {
+        await runner.dispose();
+      }
+    });
+  }
+
   function getStatus() {
     return {
       model: activeModelLabel,
@@ -1095,6 +1258,7 @@ export function createTranslator({
       persistentCache: Boolean(cachePersistPath && !persistentDisabled),
       fallbackReason,
       error: lastError,
+      errorCode: lastErrorCode,
       download: { ...downloadState },
       defaultTargetLang: DEFAULT_TARGET_LANG,
       languages: TARGET_LANGUAGES,
@@ -1105,6 +1269,11 @@ export function createTranslator({
     translateTexts,
     warmup,
     getStatus,
+    getModelInfo,
+    installModel,
+    cancelInstall,
+    uninstallModel,
+    reloadModel,
     shutdown,
   };
 }

@@ -1,10 +1,10 @@
 import { DEFAULT_TARGET_LANG, resolveTargetLanguage, TARGET_LANGUAGES } from './langDetect.js?v=4';
-import zhMessages from './locales/zh.js?v=1';
+import zhMessages from './locales/zh.js?v=2';
 
 export const SOURCE_LOCALE = 'zh';
 export const FALLBACK_LOCALE = 'en';
 
-const LOCALE_MODULE_VERSION = '1';
+const LOCALE_MODULE_VERSION = '2';
 const SUPPORTED_CODES = new Set(TARGET_LANGUAGES.map((item) => item.code));
 
 export function interpolate(template, vars = null) {

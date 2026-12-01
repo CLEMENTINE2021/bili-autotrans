@@ -13,6 +13,8 @@ import {
 } from './bilibili/asr.js';
 import { createAuthManager, DEFAULT_AUTH_CACHE_FILE, fetchBiliNavProfile } from './bilibili/auth.js';
 import { listBrowserCookieSources, readBilibiliCookieCandidates } from './bilibili/browserCookies.js';
+import { createGpuComponent } from './bilibili/gpu.js';
+import { createModelManager, isModelNotInstalledError } from './bilibili/models.js';
 import {
   getDefaultCookies,
   getUserAgentHeaders,
@@ -368,6 +370,7 @@ export function createAppServer({
   port = DEFAULT_PORT,
   translator = defaultTranslator,
   asrService = defaultAsrService,
+  gpuComponent = null,
   extractVideoFn = extractBilibiliVideo,
   fetchSubtitlesFn = fetchVideoSubtitles,
   searchVideosFn = searchVideos,
@@ -380,6 +383,7 @@ export function createAppServer({
 } = {}) {
   const auth = authManager || createAuthManager({ persistPath: authPersistPath, fetcher: authFetcher });
   const authReady = auth.load();
+  const models = createModelManager({ asrService, translator, gpuComponent });
   const verifyBrowserCookie = verifyCookieFn || ((cookie) => fetchBiliNavProfile(cookie, { fetcher: authFetcher }));
 
   /**
@@ -428,6 +432,30 @@ export function createAppServer({
           translator: translator.getStatus(),
           asr: asrService.getModelStatus(),
         });
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/models') {
+        sendJson(res, 200, { ok: true, categories: models.listCategories() });
+        return;
+      }
+
+      if (req.method === 'POST' && ['/api/models/install', '/api/models/uninstall', '/api/models/cancel'].includes(pathname)) {
+        if (!isSameOriginJsonRequest(req)) {
+          sendJson(res, 403, { ok: false, error: '拒绝跨站请求' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const modelId = String(body.id || '');
+        try {
+          if (pathname === '/api/models/install') models.install(modelId);
+          else if (pathname === '/api/models/cancel') models.cancel(modelId);
+          else await models.uninstall(modelId);
+        } catch (err) {
+          sendJson(res, err?.statusCode || 409, { ok: false, error: err?.message || '操作失败', categories: models.listCategories() });
+          return;
+        }
+        sendJson(res, 200, { ok: true, categories: models.listCategories() });
         return;
       }
 
@@ -927,6 +955,15 @@ export function createAppServer({
       if (err?.name === 'AbortError' || res.writableEnded) {
         return;
       }
+      if (isModelNotInstalledError(err)) {
+        sendJson(res, 409, {
+          ok: false,
+          error: err.message,
+          code: 'MODEL_NOT_INSTALLED',
+          category: err.category,
+        });
+        return;
+      }
       const status = err instanceof RiskControlError ? 429 : 400;
       sendJson(res, status, {
         ok: false,
@@ -950,11 +987,13 @@ export function startServer({ host = DEFAULT_HOST, port = DEFAULT_PORT, onListen
   const persistentAsrService = createAsrService({
     transcriptCacheDir: DEFAULT_ASR_TRANSCRIPT_CACHE_DIR,
   });
+  const gpuComponent = createGpuComponent({ reloadRuntime: () => persistentTranslator.reloadModel() });
   const server = createAppServer({
     host,
     port,
     translator: persistentTranslator,
     asrService: persistentAsrService,
+    gpuComponent,
     authPersistPath: DEFAULT_AUTH_CACHE_FILE,
   });
   const shutdown = () => {

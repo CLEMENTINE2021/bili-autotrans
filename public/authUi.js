@@ -1,4 +1,4 @@
-import { defaultTranslate } from './i18n.js?v=1';
+import { defaultTranslate } from './i18n.js?v=3';
 
 /**
  * Controls the top-bar Bilibili account entry and PipePipe-inspired login / access-control modal

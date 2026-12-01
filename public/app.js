@@ -1,5 +1,5 @@
-import { createAuthController } from './authUi.js?v=9';
-import { createCommentsController } from './commentsUi.js?v=7';
+import { createAuthController } from './authUi.js?v=10';
+import { createCommentsController } from './commentsUi.js?v=8';
 import { DanmakuRenderer } from './danmakuRenderer.js?v=15';
 import {
   createI18n,
@@ -7,7 +7,7 @@ import {
   formatLanguageOptionLabel,
   formatLocalizedDate,
   formatLocalizedDateTime,
-} from './i18n.js?v=2';
+} from './i18n.js?v=3';
 import {
   buildBilibiliVideoUrl,
   DEFAULT_TARGET_LANG,
@@ -15,7 +15,8 @@ import {
   needsResidualTranslation,
   TARGET_LANGUAGES,
 } from './langDetect.js?v=5';
-import { createSubtitleController } from './subtitleUi.js?v=29';
+import { createModelsController } from './modelsUi.js?v=2';
+import { createSubtitleController } from './subtitleUi.js?v=30';
 
 const HISTORY_KEY = 'pipepipe_bili_history_v1';
 const PREFS_KEY = 'pipepipe_bili_danmaku_v1';
@@ -68,6 +69,12 @@ const elements = {
   siteLangSelect: $('siteLangSelect'),
   headerPopMenus: document.querySelectorAll('.header-pop-menu'),
   translatorModelStatus: $('translatorModelStatus'),
+  modelManagerBtn: $('modelManagerBtn'),
+  modelManagerBtnText: $('modelManagerBtnText'),
+  modelModal: $('modelModal'),
+  modelModalCloseBtn: $('modelModalCloseBtn'),
+  modelModalError: $('modelModalError'),
+  modelList: $('modelList'),
 
   homeView: $('homeView'),
   recentSection: $('recentSection'),
@@ -523,7 +530,13 @@ function updateTranslatorStatus(tr) {
 
   const pill = elements.translatorModelStatus;
   pill.classList.remove('error');
-  if (tr.state === 'downloading' && tr.download?.active) {
+  pill.classList.remove('is-action');
+  pill.disabled = true;
+  if (tr.state === 'not_installed') {
+    pill.textContent = t('models.translateMissingPill');
+    pill.classList.add('is-action');
+    pill.disabled = false;
+  } else if (tr.state === 'downloading' && tr.download?.active) {
     const dl = tr.download;
     const got = (Number(dl.receivedBytes || 0) / (1024 * 1024)).toFixed(0);
     const total = dl.totalBytes ? `/${(dl.totalBytes / (1024 * 1024)).toFixed(0)} MB` : ' MB';
@@ -1394,7 +1407,28 @@ const subtitleUi = createSubtitleController({
   savePrefs,
   warmupTranslator,
   updateTranslatorTooltip: updateTranslatorStatus,
+  openModelManager: (category) => modelsUi.openModal(category),
   t,
+});
+
+const modelsUi = createModelsController({
+  elements,
+  t,
+  onModelInstalled: (category) => {
+    if (category === 'translate' || category === 'gpu') warmupTranslator();
+    subtitleUi.handleModelInstalled(category);
+  },
+  onModelsChanged: () => {
+    fetch('/api/status')
+      .then((res) => res.json())
+      .then((json) => updateTranslatorStatus(json.translator))
+      .catch(() => {});
+  },
+});
+modelsUi.refresh();
+
+elements.translatorModelStatus.addEventListener('click', () => {
+  if (lastTranslatorStatus?.state === 'not_installed') modelsUi.openModal('translate');
 });
 
 async function refreshActiveVideoOnAuthChange(nextAuth, prevAuth) {
@@ -1888,6 +1922,10 @@ function setupPlayerHud() {
       authUi.closeModal();
       return;
     }
+    if (e.key === 'Escape' && modelsUi.isModalOpen()) {
+      modelsUi.closeModal();
+      return;
+    }
     if (elements.playerSection.classList.contains('hidden')) return;
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
 
@@ -2114,6 +2152,7 @@ function applyUiLanguage() {
     elements.loadMoreBtn.textContent = t('home.loadMore');
   }
   authUi.refreshI18n();
+  modelsUi.refreshI18n();
   updateSessionStatus(lastVisitorSession);
   if (lastTranslatorStatus) updateTranslatorStatus(lastTranslatorStatus);
   populateStreamSelectors(state.data);

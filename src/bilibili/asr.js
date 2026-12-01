@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { DATA_DIR } from '../paths.js';
 import { getUserAgentHeaders, WWW_REFERER } from './cookies.js';
 import { downloadFileWithProgress } from './translator.js';
+import { ModelNotInstalledError } from './models.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '../..');
@@ -23,6 +24,8 @@ export const SILERO_VAD_URL =
 const SENSEVOICE_DIR_NAME = 'sense-voice-zh-en-ja-ko-yue-int8';
 const VAD_FILE_NAME = 'silero_vad.onnx';
 const MODEL_FILE_NAME = 'model.int8.onnx';
+export const ASR_MODEL_ID = 'sensevoice-small-int8';
+const ASR_MODEL_APPROX_BYTES = 240193589;
 const TOKENS_FILE_NAME = 'tokens.txt';
 const VAD_WINDOW_SAMPLES = 512;
 
@@ -319,6 +322,7 @@ export async function ensureAsrModels(
     vadUrl = process.env.SHERPA_VAD_URL || SILERO_VAD_URL,
     fetchFn = fetch,
     onProgress,
+    signal,
   } = {}
 ) {
   const paths = getAsrModelPaths(cacheDir);
@@ -350,10 +354,34 @@ export async function ensureAsrModels(
       destPath: spec.destPath,
       fetchFn,
       onProgress,
+      signal,
     });
   }
 
   return paths;
+}
+
+/** Returns the model paths without downloading; throws ModelNotInstalledError when files are missing. */
+export async function requireAsrModels(cacheDir = DEFAULT_ASR_CACHE_DIR) {
+  if (!isAsrModelsDownloaded(cacheDir)) {
+    throw new ModelNotInstalledError('asr', '未安装语音识别模型，请先在模型管理中安装');
+  }
+  return getAsrModelPaths(cacheDir);
+}
+
+function dirSizeSync(target) {
+  let total = 0;
+  try {
+    const st = fsSync.statSync(target);
+    if (st.isFile()) return st.size;
+    if (!st.isDirectory()) return 0;
+    for (const entry of fsSync.readdirSync(target)) {
+      total += dirSizeSync(path.join(target, entry));
+    }
+  } catch {
+    // missing entries count as 0
+  }
+  return total;
 }
 
 async function defaultLoadSherpaModule() {
@@ -415,7 +443,8 @@ export function createAsrService({
   ffmpegBin = process.env.FFMPEG_BIN || 'ffmpeg',
   idleTimeoutMs = 10 * 60 * 1000,
   loadSherpaModule = defaultLoadSherpaModule,
-  ensureModelsFn = ensureAsrModels,
+  ensureModelsFn = requireAsrModels,
+  installModelsFn = ensureAsrModels,
   fetchFn = fetch,
   spawnFn = spawn,
 } = {}) {
@@ -425,6 +454,9 @@ export function createAsrService({
   let modelLoadState = isAsrModelsDownloaded(cacheDir) ? 'cached' : 'idle';
   let sharedDownload = { active: false, file: '', receivedBytes: 0, totalBytes: 0, percent: 0 };
   const activeJobs = new Set();
+  let installPromise = null;
+  let installAbort = null;
+  let installError = null;
 
   function clearIdleTimer() {
     if (idleTimer !== null) {
@@ -449,16 +481,8 @@ export function createAsrService({
     if (recognizerPromise) return recognizerPromise;
 
     recognizerPromise = (async () => {
-      modelLoadState = 'downloading';
-      sharedDownload = { active: true, file: '', receivedBytes: 0, totalBytes: 0, percent: 0 };
-      const paths = await ensureModelsFn(cacheDir, {
-        fetchFn,
-        onProgress: (info) => {
-          sharedDownload = { active: true, ...info };
-        },
-      });
-      sharedDownload = { active: false, file: '', receivedBytes: 0, totalBytes: 0, percent: 100 };
       modelLoadState = 'loading';
+      const paths = await ensureModelsFn(cacheDir, { fetchFn });
 
       const sherpa = await loadSherpaModule();
       const threads = Math.max(2, Math.min(8, os.cpus().length || 4));
@@ -485,7 +509,8 @@ export function createAsrService({
       return await recognizerPromise;
     } catch (err) {
       recognizerPromise = null;
-      modelLoadState = 'error';
+      modelLoadState = err?.code === 'MODEL_NOT_INSTALLED' ? 'idle' : 'error';
+      if (installPromise) modelLoadState = 'downloading';
       throw err;
     }
   }
@@ -703,6 +728,7 @@ export function createAsrService({
       } else {
         job.state = 'error';
         job.error = err?.message || '语音识别失败';
+        job.errorCode = err?.code || null;
       }
     } finally {
       if (onAbort) {
@@ -839,7 +865,85 @@ export function createAsrService({
       totalItems: job.items.length,
       newItems: job.items.slice(startIdx),
       error: job.error,
+      errorCode: job.errorCode || null,
     };
+  }
+
+  function getModelInfo() {
+    const paths = getAsrModelPaths(cacheDir);
+    const installed = isAsrModelsDownloaded(cacheDir);
+    let state = installed ? 'installed' : 'not_installed';
+    if (installPromise) state = 'downloading';
+    else if (installed && loadedRecognizer) state = 'in_use';
+    const sizeBytes = installed ? dirSizeSync(paths.vadModelPath) + dirSizeSync(paths.senseVoiceDir) : 0;
+    return {
+      id: ASR_MODEL_ID,
+      category: 'asr',
+      name: 'SenseVoice Small (int8) + Silero VAD',
+      repo: SENSEVOICE_REPO,
+      managed: true,
+      external: false,
+      installed,
+      state,
+      sizeBytes: sizeBytes || ASR_MODEL_APPROX_BYTES,
+      download: installPromise ? { ...sharedDownload } : null,
+      error: installError,
+    };
+  }
+
+  function installModel() {
+    if (isAsrModelsDownloaded(cacheDir)) return Promise.resolve(getModelInfo());
+    if (installPromise) return installPromise;
+    installAbort = new AbortController();
+    installError = null;
+    modelLoadState = 'downloading';
+    sharedDownload = { active: true, file: '', receivedBytes: 0, totalBytes: 0, percent: 0 };
+    installPromise = installModelsFn(cacheDir, {
+      fetchFn,
+      signal: installAbort.signal,
+      onProgress: (info) => {
+        sharedDownload = { active: true, ...info };
+      },
+    })
+      .then(() => {
+        modelLoadState = 'cached';
+        return getModelInfo();
+      })
+      .catch((err) => {
+        const aborted = installAbort?.signal.aborted || err?.name === 'AbortError';
+        installError = aborted ? null : err?.message || String(err);
+        modelLoadState = 'idle';
+        throw err;
+      })
+      .finally(() => {
+        sharedDownload = { active: false, file: '', receivedBytes: 0, totalBytes: 0, percent: 0 };
+        installPromise = null;
+        installAbort = null;
+      });
+    return installPromise;
+  }
+
+  function cancelInstall() {
+    installAbort?.abort();
+  }
+
+  async function uninstallModel() {
+    if (activeJobs.size > 0) {
+      throw new Error('正在识别语音，请先停止识音再卸载');
+    }
+    if (installPromise) {
+      cancelInstall();
+      await installPromise.catch(() => {});
+    }
+    clearIdleTimer();
+    loadedRecognizer = null;
+    recognizerPromise = null;
+    const paths = getAsrModelPaths(cacheDir);
+    await fs.rm(paths.vadModelPath, { force: true });
+    await fs.rm(`${paths.vadModelPath}.part`, { force: true });
+    await fs.rm(paths.senseVoiceDir, { recursive: true, force: true });
+    modelLoadState = 'idle';
+    installError = null;
   }
 
   function getModelStatus() {
@@ -869,6 +973,10 @@ export function createAsrService({
     cancelJob,
     formatJobStatus,
     getModelStatus,
+    getModelInfo,
+    installModel,
+    cancelInstall,
+    uninstallModel,
     shutdown,
   };
 }

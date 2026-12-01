@@ -322,6 +322,20 @@ summary:focus-visible {
   border-color: rgba(247, 118, 142, 0.35);
 }
 
+.translator-status {
+  cursor: default;
+}
+
+.translator-status.is-action {
+  cursor: pointer;
+  color: var(--text);
+  border-color: var(--border-card);
+}
+
+.translator-status.is-action:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
 .dot {
   width: 6px;
   height: 6px;
@@ -2262,6 +2276,112 @@ details:not([open]) > .summary-row > .summary-label-collapse {
 
 .auth-qr-status.is-bad {
   color: var(--danger);
+}
+
+.model-intro {
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.model-categories {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.model-category {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.model-category-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.model-category-title {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.model-list-items {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.model-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 8px;
+  padding: 12px 14px;
+}
+
+.model-row + .model-row {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.model-row-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.model-name {
+  font-size: 0.86rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-row-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.model-install-btn {
+  padding: 4px 14px;
+  font-size: 0.76rem;
+}
+
+.model-uninstall-btn {
+  color: var(--danger);
+  border-color: rgba(var(--bad-rgb), 0.4);
+}
+
+.model-uninstall-btn:hover:not(:disabled) {
+  background: rgba(var(--bad-rgb), 0.14);
+}
+
+.model-progress {
+  grid-column: 1 / -1;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.model-progress-fill {
+  height: 100%;
+  background: var(--ok);
+  transition: width 0.3s ease;
+}
+
+.model-error {
+  grid-column: 1 / -1;
+  color: var(--danger);
+  word-break: break-word;
 }
 
 .auth-intro {
