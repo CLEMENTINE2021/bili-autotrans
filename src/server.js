@@ -898,7 +898,9 @@ export function createAppServer({
             ? 'comment'
             : body.mode === 'subtitle'
               ? 'subtitle'
-              : 'danmaku';
+              : body.mode === 'cover'
+                ? 'cover'
+                : 'danmaku';
         const targetLang = typeof body.targetLang === 'string' ? body.targetLang : DEFAULT_TARGET_LANG;
         const sourceLang = typeof body.sourceLang === 'string' ? body.sourceLang : '';
         const abortController = new AbortController();

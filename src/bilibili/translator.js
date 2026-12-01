@@ -111,6 +111,14 @@ export function buildIndexTranslateMessages(
       },
     ];
   }
+  if (mode === 'cover') {
+    return [
+      {
+        role: 'user',
+        content: `请将以下视频封面上的文字翻译成${lang.promptName}，要求极其简短，像封面大字标题一样精炼，能省略的词就省略，只输出译文，不要回答、解释或补充任何内容：\n\n${normalized}`,
+      },
+    ];
+  }
   if (mode === 'subtitle') {
     return [
       {
@@ -1049,7 +1057,7 @@ export function createTranslator({
     });
 
     const maxNewTokensCap =
-      mode === 'comment' ? 220 : mode === 'subtitle' ? 180 : 64;
+      mode === 'comment' ? 220 : mode === 'subtitle' ? 180 : mode === 'cover' ? 48 : 64;
 
     const translatedFlat = await runExclusive(async () => {
       if (signal?.aborted) {

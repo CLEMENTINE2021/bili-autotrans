@@ -275,12 +275,12 @@ const feedTabsUi = createFeedTabsUi({ elements, t, onSelect: (kind) => loadFeed(
 const customFeedPages = new Map();
 
 // Text printed on covers: read by the OCR worker, translated by the local model, drawn over the cover.
-async function translateCoverTexts(texts, targetLang) {
+async function translateCoverTexts(texts, targetLang, mode = 'cover') {
   const res = await fetch('/api/translate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    // 'subtitle' keeps a question on a cover or in the search box a question; the 'comment' prompt makes the model answer it.
-    body: JSON.stringify({ texts, mode: 'subtitle', targetLang }),
+    // 'cover' asks for short headline-style text; 'subtitle' is a plain translation. Neither answers a question the way the old 'comment' prompt did.
+    body: JSON.stringify({ texts, mode, targetLang }),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || !json.ok) {
@@ -1980,7 +1980,7 @@ elements.searchTranslateBtn.addEventListener('click', async () => {
   elements.searchTranslateBtn.disabled = true;
   elements.searchTranslateBtn.textContent = t('header.searchTranslating');
   try {
-    const [translated] = await translateCoverTexts([text], 'zh');
+    const [translated] = await translateCoverTexts([text], 'zh', 'subtitle');
     const out = String(translated || '').trim();
     // Typing while it worked wins over the late result.
     if (out && elements.searchInput.value.trim() === text) elements.searchInput.value = out;

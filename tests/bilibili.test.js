@@ -496,6 +496,13 @@ test('HTTP server serves static assets, dashjs bundle, status, and rejects unkno
   }
 });
 
+test('cover mode asks for short headline-style text', () => {
+  const [msg] = buildIndexTranslateMessages('一口气看懂复联5', { mode: 'cover', targetLang: 'en' });
+  assert.match(msg.content, /封面/);
+  assert.match(msg.content, /简短/);
+  assert.match(msg.content, /英语/);
+});
+
 test('isRunawayTranslation flags an answer written instead of a translation', () => {
   const question = '为什么美国好像不反腐';
   assert.equal(isRunawayTranslation(question, "Why does it seem like the US doesn't have anti-corruption efforts?"), false);
