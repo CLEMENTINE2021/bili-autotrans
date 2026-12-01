@@ -634,12 +634,6 @@ summary:focus-visible {
   height: 100%;
   display: block;
   object-fit: cover;
-  transition: transform 0.25s ease;
-}
-
-.video-card:hover .thumb img,
-.video-row:hover .thumb img {
-  transform: scale(1.04);
 }
 
 .thumb-duration {
@@ -1301,12 +1295,6 @@ body[data-cover-mode='hover'] .cover-tr-host:hover .cover-tr {
   text-align: center;
   white-space: pre;
   -webkit-font-smoothing: antialiased;
-}
-
-/* The zoom on hover would shift the picture away from the translated lettering. */
-.video-card:hover .cover-tr-host:has(.cover-tr) img,
-.video-row:hover .cover-tr-host:has(.cover-tr) img {
-  transform: none;
 }
 
 .cover-tr-host .thumb-duration {
