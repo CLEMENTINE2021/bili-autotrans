@@ -599,8 +599,7 @@ summary:focus-visible {
 .video-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 1px;
-  background: var(--border-subtle);
+  gap: 0;
 }
 
 .video-card {
@@ -609,15 +608,17 @@ summary:focus-visible {
   gap: 10px;
   min-width: 0;
   padding: 14px;
-  background: var(--bg);
+  background: transparent;
   border: none;
+  /* Hairlines on the right and bottom edges separate the cards without painting them black. */
+  box-shadow: inset -1px 0 0 var(--border-subtle), inset 0 -1px 0 var(--border-subtle);
   text-align: left;
   cursor: pointer;
   transition: background var(--fast);
 }
 
 .video-card:hover {
-  background: #101218;
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .thumb {
