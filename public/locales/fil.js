@@ -37,8 +37,6 @@ export default {
   'translator.loading': 'Nilo-load ang modelo…',
   'translator.error': 'Error sa modelo: {error}',
 
-  'home.recent': 'Kamakailan',
-  'home.clearHistory': 'I-clear',
   'home.feedTablistAria': 'Feed',
   'home.tabRecommended': 'Rekomendado',
   'home.tabTop100': 'Sikat Top 100',

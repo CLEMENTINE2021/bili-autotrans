@@ -37,8 +37,6 @@ export default {
   'translator.loading': 'Memuat model terjemahan…',
   'translator.error': 'Kesalahan model: {error}',
 
-  'home.recent': 'Terbaru',
-  'home.clearHistory': 'Hapus',
   'home.feedTablistAria': 'Beranda',
   'home.tabRecommended': 'Rekomendasi',
   'home.tabTop100': 'Top 100',

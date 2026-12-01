@@ -37,8 +37,6 @@ export default {
   'translator.loading': 'جاري تحميل نموذج الترجمة…',
   'translator.error': 'خطأ في النموذج: {error}',
 
-  'home.recent': 'الأخيرة',
-  'home.clearHistory': 'مسح',
   'home.feedTablistAria': 'المقترحات',
   'home.tabRecommended': 'مقترح',
   'home.tabTop100': 'أفضل 100',

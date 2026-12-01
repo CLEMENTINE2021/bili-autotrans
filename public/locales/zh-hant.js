@@ -37,8 +37,6 @@ export default {
   'translator.loading': '載入翻譯模型…',
   'translator.error': '翻譯模型錯誤: {error}',
 
-  'home.recent': '最近',
-  'home.clearHistory': '清空',
   'home.feedTablistAria': '推薦串流',
   'home.tabRecommended': '推薦',
   'home.tabTop100': '熱門 Top 100',

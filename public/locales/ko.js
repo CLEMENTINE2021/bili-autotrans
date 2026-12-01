@@ -37,8 +37,6 @@ export default {
   'translator.loading': '번역 모델 불러오는 중…',
   'translator.error': '번역 모델 오류: {error}',
 
-  'home.recent': '최근 기록',
-  'home.clearHistory': '지우기',
   'home.feedTablistAria': '피드',
   'home.tabRecommended': '추천',
   'home.tabTop100': '인기 Top 100',

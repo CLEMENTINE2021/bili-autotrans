@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bili AutoTrans</title>
-  <link rel="stylesheet" href="/styles.css?v=64" />
+  <link rel="stylesheet" href="/styles.css?v=65" />
 </head>
 <body>
   <div class="aurora" aria-hidden="true"></div>
@@ -105,12 +105,6 @@
     <main class="workspace">
       <!-- 首页：推荐流 / 搜索结果 -->
       <section id="homeView" class="home-view">
-        <div id="recentSection" class="recent-strip hidden">
-          <span class="strip-label" data-i18n="home.recent">最近</span>
-          <div id="recentList" class="recent-scroll"></div>
-          <button id="clearHistoryBtn" type="button" class="header-btn" data-i18n="home.clearHistory">清空</button>
-        </div>
-
         <article class="panel">
           <div class="panel-bar">
             <div id="feedHeader" class="panel-bar-main">
@@ -121,7 +115,7 @@
                 <button id="addFeedTabBtn" type="button" class="seg-tab seg-tab-icon" title="新建推荐标签" data-i18n-title="feedTabs.add" aria-label="新建推荐标签" data-i18n-aria-label="feedTabs.add">+</button>
                 <button id="editFeedTabBtn" type="button" class="seg-tab seg-tab-icon hidden" title="编辑标签" data-i18n-title="feedTabs.edit" aria-label="编辑标签" data-i18n-aria-label="feedTabs.edit">✎</button>
               </div>
-              <button id="refreshFeedBtn" type="button" class="header-btn" data-i18n="home.refreshFeed">换一批</button>
+              <button id="refreshFeedBtn" type="button" class="header-btn icon-btn" title="换一批" aria-label="换一批" data-i18n-title="home.refreshFeed" data-i18n-aria-label="home.refreshFeed"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
             </div>
 
             <div id="searchHeader" class="panel-bar-main hidden">
@@ -830,6 +824,6 @@
   </div>
 
   <script src="/vendor/dash.all.min.js"></script>
-  <script type="module" src="/app.js?v=81"></script>
+  <script type="module" src="/app.js?v=82"></script>
 </body>
 </html>

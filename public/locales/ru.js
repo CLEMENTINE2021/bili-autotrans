@@ -37,8 +37,6 @@ export default {
   'translator.loading': 'Загрузка модели перевода…',
   'translator.error': 'Ошибка модели: {error}',
 
-  'home.recent': 'Недавние',
-  'home.clearHistory': 'Очистить',
   'home.feedTablistAria': 'Лента',
   'home.tabRecommended': 'Рекомендации',
   'home.tabTop100': 'Топ 100',

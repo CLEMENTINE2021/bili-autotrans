@@ -37,8 +37,6 @@ export default {
   'translator.loading': '翻訳モデルを読み込み中…',
   'translator.error': '翻訳モデルエラー: {error}',
 
-  'home.recent': '履歴',
-  'home.clearHistory': '消去',
   'home.feedTablistAria': 'フィード',
   'home.tabRecommended': 'おすすめ',
   'home.tabTop100': '人気 Top 100',

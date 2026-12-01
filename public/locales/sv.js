@@ -37,8 +37,6 @@ export default {
   'translator.loading': 'Laddar översättningsmodell…',
   'translator.error': 'Modellfel: {error}',
 
-  'home.recent': 'Senaste',
-  'home.clearHistory': 'Rensa',
   'home.feedTablistAria': 'Flöde',
   'home.tabRecommended': 'Rekommenderat',
   'home.tabTop100': 'Populärt Top 100',

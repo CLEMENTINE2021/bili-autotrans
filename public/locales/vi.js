@@ -37,8 +37,6 @@ export default {
   'translator.loading': 'Đang nạp mô hình dịch…',
   'translator.error': 'Lỗi mô hình: {error}',
 
-  'home.recent': 'Gần đây',
-  'home.clearHistory': 'Xóa',
   'home.feedTablistAria': 'Bảng tin',
   'home.tabRecommended': 'Đề xuất',
   'home.tabTop100': 'Top 100',

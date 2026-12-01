@@ -37,8 +37,6 @@ export default {
   'translator.loading': 'Loading translation model…',
   'translator.error': 'Translation model error: {error}',
 
-  'home.recent': 'Recent',
-  'home.clearHistory': 'Clear',
   'home.feedTablistAria': 'Feed',
   'home.tabRecommended': 'Recommended',
   'home.tabTop100': 'Popular Top 100',

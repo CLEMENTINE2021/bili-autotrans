@@ -37,8 +37,6 @@ export default {
   'translator.loading': 'Memuatkan model terjemahan…',
   'translator.error': 'Ralat model: {error}',
 
-  'home.recent': 'Terkini',
-  'home.clearHistory': 'Kosongkan',
   'home.feedTablistAria': 'Suapan',
   'home.tabRecommended': 'Disyorkan',
   'home.tabTop100': 'Top 100 Popular',

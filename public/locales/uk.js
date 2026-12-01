@@ -37,8 +37,6 @@ export default {
   'translator.loading': 'Завантаження моделі перекладу…',
   'translator.error': 'Помилка моделі: {error}',
 
-  'home.recent': 'Нещодавні',
-  'home.clearHistory': 'Очистити',
   'home.feedTablistAria': 'Стрічка',
   'home.tabRecommended': 'Рекомендовані',
   'home.tabTop100': 'Популярне Top 100',

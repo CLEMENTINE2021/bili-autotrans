@@ -27,9 +27,7 @@ import {
   loadCoverSettings,
 } from './coverTranslate.js?v=5';
 
-const HISTORY_KEY = 'pipepipe_bili_history_v1';
 const PREFS_KEY = 'pipepipe_bili_danmaku_v1';
-const MAX_HISTORY = 8;
 const CODEC_RANK = { avc: 3, av1: 2, vp9: 2, hevc: 1 };
 
 const $ = (id) => document.getElementById(id);
@@ -85,9 +83,6 @@ const elements = {
   modelList: $('modelList'),
 
   homeView: $('homeView'),
-  recentSection: $('recentSection'),
-  recentList: $('recentList'),
-  clearHistoryBtn: $('clearHistoryBtn'),
   feedHeader: $('feedHeader'),
   feedTabs: document.querySelectorAll('.seg-tab[data-feed-kind]'),
   refreshFeedBtn: $('refreshFeedBtn'),
@@ -596,40 +591,6 @@ async function fetchStatus() {
     updateSessionStatus(null);
     subtitleUi.setSiteLoginStatus(false);
     return false;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// History
-// ---------------------------------------------------------------------------
-
-function readHistory() {
-  try {
-    return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
-  } catch {
-    return [];
-  }
-}
-
-function saveHistory(entry) {
-  const list = readHistory().filter((item) => item.bvid !== entry.bvid);
-  list.unshift(entry);
-  localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, MAX_HISTORY)));
-  renderHistory();
-}
-
-function renderHistory() {
-  const list = readHistory();
-  elements.recentSection.classList.toggle('hidden', list.length === 0);
-  elements.recentList.innerHTML = '';
-  for (const item of list) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'recent-chip';
-    btn.textContent = item.title || item.bvid;
-    btn.title = `${item.bvid} · ${item.title}`;
-    btn.addEventListener('click', () => openVideo(item.bvid));
-    elements.recentList.appendChild(btn);
   }
 }
 
@@ -1234,7 +1195,6 @@ async function loadVideo(rawInput, page = null) {
     populateStreamSelectors(data);
     renderVideoTexts(data);
     setUrl({ url: data.bvid, p: String(data.pageNumber) }, { replace: true });
-    saveHistory({ bvid: data.bvid, title: data.title });
 
     announceTranslatorProblems();
     loadVideoDanmaku(data.sessionId);
@@ -2033,11 +1993,6 @@ for (const [select, key] of [
   });
 }
 
-elements.clearHistoryBtn.addEventListener('click', () => {
-  localStorage.removeItem(HISTORY_KEY);
-  renderHistory();
-});
-
 elements.refreshSessionBtn.addEventListener('click', async () => {
   elements.refreshSessionBtn.disabled = true;
   try {
@@ -2192,7 +2147,6 @@ setupHeaderPopMenus();
 setupHudMenus();
 playerHudControls = setupPlayerHud();
 loadPrefs();
-renderHistory();
 state.listLang = null;
 state.listMode = 'none';
 

@@ -37,8 +37,6 @@ export default {
   'translator.loading': 'กำลังโหลดโมเดลแปลภาษา…',
   'translator.error': 'ข้อผิดพลาดโมเดล: {error}',
 
-  'home.recent': 'ล่าสุด',
-  'home.clearHistory': 'ล้าง',
   'home.feedTablistAria': 'ฟีด',
   'home.tabRecommended': 'แนะนำ',
   'home.tabTop100': 'ยอดนิยม Top 100',

@@ -37,8 +37,6 @@ export default {
   'translator.loading': 'अनुवाद मॉडल लोड हो रहा है…',
   'translator.error': 'मॉडल त्रुटि: {error}',
 
-  'home.recent': 'हाल के',
-  'home.clearHistory': 'साफ़ करें',
   'home.feedTablistAria': 'फ़ीड',
   'home.tabRecommended': 'सुझाए गए',
   'home.tabTop100': 'लोकप्रिय Top 100',

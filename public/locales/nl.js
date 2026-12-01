@@ -37,8 +37,6 @@ export default {
   'translator.loading': 'Vertaalmodel laden…',
   'translator.error': 'Modelfout: {error}',
 
-  'home.recent': 'Recent',
-  'home.clearHistory': 'Wissen',
   'home.feedTablistAria': 'Feed',
   'home.tabRecommended': 'Aanbevolen',
   'home.tabTop100': 'Top 100',

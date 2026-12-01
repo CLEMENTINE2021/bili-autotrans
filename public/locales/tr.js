@@ -37,8 +37,6 @@ export default {
   'translator.loading': 'Çeviri modeli yükleniyor…',
   'translator.error': 'Model hatası: {error}',
 
-  'home.recent': 'Son',
-  'home.clearHistory': 'Temizle',
   'home.feedTablistAria': 'Akış',
   'home.tabRecommended': 'Önerilen',
   'home.tabTop100': 'Popüler Top 100',
