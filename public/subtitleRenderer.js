@@ -1,4 +1,4 @@
-import { needsTranslation as needsTranslationForTarget } from './langDetect.js?v=5';
+import { needsTranslation as needsTranslationForTarget } from './langDetect.js';
 
 const MAX_SUBTITLE_CACHE = 4000;
 const LOOKAHEAD_BACK_SEC = 3;

@@ -1,10 +1,9 @@
-import { DEFAULT_TARGET_LANG, resolveTargetLanguage, TARGET_LANGUAGES } from './langDetect.js?v=4';
-import zhMessages from './locales/zh.js?v=2';
+import { DEFAULT_TARGET_LANG, resolveTargetLanguage, TARGET_LANGUAGES } from './langDetect.js';
+import zhMessages from './locales/zh.js';
 
 export const SOURCE_LOCALE = 'zh';
 export const FALLBACK_LOCALE = 'en';
 
-const LOCALE_MODULE_VERSION = '2';
 const SUPPORTED_CODES = new Set(TARGET_LANGUAGES.map((item) => item.code));
 
 export function interpolate(template, vars = null) {
@@ -34,7 +33,7 @@ export function createI18n({
   let loadGeneration = 0;
 
   const defaultLoader = async (code) => {
-    const mod = await import(`./locales/${encodeURIComponent(code)}.js?v=${LOCALE_MODULE_VERSION}`);
+    const mod = await import(`./locales/${encodeURIComponent(code)}.js`);
     return mod?.default || mod;
   };
   const loader = typeof loadLocaleModule === 'function' ? loadLocaleModule : defaultLoader;

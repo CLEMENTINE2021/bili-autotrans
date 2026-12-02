@@ -72,6 +72,8 @@ The installers are **not code-signed**, so your system will warn you the first t
 
 The app opens a terminal window and your browser at <http://127.0.0.1:3100> (the next free port if that one is busy). **Close the terminal window to quit.** The server only listens on `127.0.0.1`, so it is not reachable from other computers.
 
+**Sharing on your local network:** start **BiliAutoTrans-Server** instead (Windows `BiliAutoTrans-Server.cmd`, macOS `BiliAutoTrans-Server.command` inside the app's `Contents/Resources`, Linux `run-server.sh`, or `--server` on the command line). It listens on all network interfaces and prints the LAN addresses. Each browser gets its own Bilibili login. Visitors from other computers can watch and translate, but only the computer running the app can install or remove models, reset the visitor session or import browser logins, and their translation, speech-to-text and cover requests are rate limited. There is no password, so only use it on a network you trust.
+
 ### What gets downloaded and where
 
 Everything is stored per user and downloaded the first time you use the feature:
@@ -90,7 +92,7 @@ Models come from Hugging Face (and one file from GitHub). If Hugging Face is slo
 | macOS | `~/Library/Application Support/BiliAutoTrans` |
 | Linux | `~/.local/share/BiliAutoTrans` |
 
-It holds the models, the translation and speech-to-text caches, and your saved Bilibili login (`bilibili-auth.json`). Deleting it resets the app. Uninstalling does not remove it.
+It holds the models, the translation and speech-to-text caches, and your saved Bilibili logins (`auth-sessions/`, one file per browser). Deleting it resets the app. Uninstalling does not remove it.
 
 **Upgrading from v0.1.0** (published as "PipePipe BiliWeb Player"): your data is moved to the new directory automatically on first launch, so the models are not downloaded again.
 
@@ -98,7 +100,7 @@ Translation runs on the CPU by default, and on the GPU through Metal on Apple si
 
 ### Translating the text on covers
 
-Many covers carry their key information as lettering. Open **Models** and install **Cover text recognition** (PaddleOCR PP-OCRv5 mobile, about 21 MB, downloaded from the PaddleOCR model host and checked against pinned SHA-256 values). The text is read in your browser by a small ONNX Runtime Web worker (single-threaded WASM), translated by the local translation model, and drawn over the cover. **Other settings** (left of **Models**) → **Cover settings** chooses how it works: **Translate on hover** reads and translates a cover when the pointer rests on it and shows the translation only while the pointer stays there; **Translate all covers** translates every cover as it scrolls into view, shows the translations all the time, and hides them while the pointer is on a cover so the original lettering can be seen. Related videos next to the player work the same way. Nothing is read or translated while the site language is Chinese. If the model host is slow for you, set `BILI_AUTOTRANS_OCR_BASE_URL` to a mirror that serves the same archive names.
+Many covers carry their key information as lettering. Open **Models** and install **Cover text recognition** (PaddleOCR PP-OCRv5 mobile, about 21 MB, downloaded from the PaddleOCR model host and checked against pinned SHA-256 values). The text is read on your computer by the app (ONNX Runtime in a few background threads, CPU only), translated by the local translation model, and drawn over the cover. **Other settings** (left of **Models**) → **Cover settings** chooses how it works: **Translate on hover** reads and translates a cover when the pointer rests on it and shows the translation only while the pointer stays there; **Translate all covers** translates every cover as it scrolls into view, shows the translations all the time, and hides them while the pointer is on a cover so the original lettering can be seen. Related videos next to the player work the same way. Nothing is read or translated while the site language is Chinese. If the model host is slow for you, set `BILI_AUTOTRANS_OCR_BASE_URL` to a mirror that serves the same archive names.
 
 ## Run from source
 
@@ -120,6 +122,14 @@ Then open <http://127.0.0.1:3100>. When run from source, data is kept in `./.cac
 | `BILI_AUTOTRANS_OCR_BASE_URL` | mirror for the cover text recognition model archives |
 | `HF_ENDPOINT` | Hugging Face mirror used for model downloads |
 | `BILIBILI_COOKIE` | optional Bilibili cookie (`SESSDATA`) for subtitles |
+| `BILI_AUTOTRANS_OCR_THREADS` | number of cover text recognition threads (1–8, default half the CPU cores, at most 4) |
+| `BILI_AUTOTRANS_NO_BROWSER=1` | do not open the browser on launch |
+| `LLAMA_MODEL_PATH` | use this Index-Translate GGUF file instead of the downloaded one |
+| `TRANSLATOR_DEVICE` | `auto` (default), `gpu` or `cpu` for the built-in translation model |
+| `TRANSLATOR_ENGINE` | `auto` (default), `openai` or `llama-server` |
+| `TRANSLATOR_BASE_URL`, `TRANSLATOR_API_KEY`, `TRANSLATOR_API_MODEL` | translate through an OpenAI-compatible server instead of the built-in model |
+| `LLAMA_SERVER_BIN` | translate through this `llama-server` binary (with `LLAMA_MODEL_PATH`) |
+| `SHERPA_VAD_URL` | alternative download URL for the Silero VAD model |
 
 Run the tests with `npm test`. Build the app bundle for your own platform with `npm run build:bundle`; releases are built for Windows, macOS and Linux by the GitHub Actions workflow in `.github/workflows/release.yml` when a `v*` tag is pushed.
 

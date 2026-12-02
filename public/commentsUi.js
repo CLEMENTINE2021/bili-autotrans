@@ -1,4 +1,4 @@
-import { defaultTranslate } from './i18n.js?v=3';
+import { defaultTranslate } from './i18n.js';
 
 /**
  * Full-size view of a comment's pictures inside the page, so clicking one does not open a new tab.

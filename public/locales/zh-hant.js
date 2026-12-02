@@ -410,6 +410,7 @@ export default {
   'models.installAll': '全部安裝（{count} 個，約 {size}）',
   'models.installingAll': '正在依序安裝全部模型，剩餘 {count} 個',
   'models.allInstalled': '已安裝全部模型。',
+  'models.readOnly': '模型由執行本軟體的電腦管理，這裡只能檢視。',
   'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': '翻譯成中文',
   'header.searchTranslating': '…',

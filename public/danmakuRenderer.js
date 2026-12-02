@@ -1,4 +1,4 @@
-import { needsResidualTranslation, needsTranslation as needsTranslationForTarget } from './langDetect.js?v=2';
+import { needsResidualTranslation, needsTranslation as needsTranslationForTarget } from './langDetect.js';
 
 export { needsTranslationForTarget };
 

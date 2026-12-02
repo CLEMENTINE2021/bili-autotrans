@@ -1,10 +1,10 @@
-import { defaultTranslate } from './i18n.js?v=3';
+import { defaultTranslate } from './i18n.js';
 import {
   doesSubtitleTrackMatchLang,
   resolveTargetLanguage,
   scoreSubtitleTrackMatch,
-} from './langDetect.js?v=5';
-import { SubtitleRenderer, findActiveSubtitles, formatVttTimestamp } from './subtitleRenderer.js?v=9';
+} from './langDetect.js';
+import { SubtitleRenderer, findActiveSubtitles, formatVttTimestamp } from './subtitleRenderer.js';
 
 const ASR_SELECT_VALUE = '__asr__';
 

@@ -64,6 +64,8 @@ Bili AutoTrans 是跑在你自己电脑上的一个小型播放器，解决这�
 
 软件会打开一个终端窗口，并在浏览器里打开 <http://127.0.0.1:3100>（端口被占用时用下一个空闲端口）。**关闭终端窗口即退出。** 服务只监听 `127.0.0.1`，其他电脑访问不到。
 
+**在局域网里共享：** 改为启动 **BiliAutoTrans-Server**（Windows 为 `BiliAutoTrans-Server.cmd`，macOS 为应用 `Contents/Resources` 里的 `BiliAutoTrans-Server.command`，Linux 为 `run-server.sh`，命令行也可以加 `--server`）。它会监听所有网卡，并打印局域网地址。每个浏览器有各自的 B 站登录。其他电脑上的访客可以看视频和翻译，但只有运行本软件的电脑能安装或删除模型、重置游客会话和导入浏览器登录；访客的翻译、语音转文字和封面请求有频率限制。服务器模式没有密码，只在你信任的网络里使用。
+
 ### 下载的内容和存放位置
 
 所有内容按用户保存，第一次用到对应功能时才下载（也可以在「模型」里一次装完）：
@@ -82,7 +84,7 @@ Bili AutoTrans 是跑在你自己电脑上的一个小型播放器，解决这�
 | macOS | `~/Library/Application Support/BiliAutoTrans` |
 | Linux | `~/.local/share/BiliAutoTrans` |
 
-目录里有模型、翻译和语音识别缓存，以及保存的 B 站登录信息（`bilibili-auth.json`）。删除它会让软件回到初始状态，卸载软件不会删除它。
+目录里有模型、翻译和语音识别缓存，以及保存的 B 站登录信息（`auth-sessions/`，每个浏览器一个文件）。删除它会让软件回到初始状态，卸载软件不会删除它。
 
 **从 v0.1.0 升级**（当时叫「PipePipe BiliWeb Player」）：第一次启动时数据会自动移到新目录，不需要重新下载模型。
 
@@ -90,7 +92,7 @@ Bili AutoTrans 是跑在你自己电脑上的一个小型播放器，解决这�
 
 ### 封面文字翻译
 
-很多封面把关键信息写在图片上。打开「模型」安装「封面文字识别」（PaddleOCR PP-OCRv5 mobile，约 21 MB，从 PaddleOCR 模型站下载并用固定的 SHA-256 校验）。文字由浏览器里的 ONNX Runtime Web Worker（单线程 WASM）读出，用本地翻译模型翻译，再画在封面上。「其他设置」（在「模型」左边）→「封面设置」选择工作方式：**悬停翻译**在鼠标停在封面上时才识别和翻译，只在鼠标停留时显示译文；**翻译所有封面**会在封面滚入视野时翻译，译文一直显示，鼠标放上去时隐藏，方便对照原文。播放器旁边的相关视频同样处理。网站语言为中文时不会识别和翻译。如果模型站很慢，把 `BILI_AUTOTRANS_OCR_BASE_URL` 设成提供同名压缩包的镜像地址。
+很多封面把关键信息写在图片上。打开「模型」安装「封面文字识别」（PaddleOCR PP-OCRv5 mobile，约 21 MB，从 PaddleOCR 模型站下载并用固定的 SHA-256 校验）。文字由本软件在你的电脑上读出（ONNX Runtime，几个后台线程，只用 CPU），用本地翻译模型翻译，再画在封面上。「其他设置」（在「模型」左边）→「封面设置」选择工作方式：**悬停翻译**在鼠标停在封面上时才识别和翻译，只在鼠标停留时显示译文；**翻译所有封面**会在封面滚入视野时翻译，译文一直显示，鼠标放上去时隐藏，方便对照原文。播放器旁边的相关视频同样处理。网站语言为中文时不会识别和翻译。如果模型站很慢，把 `BILI_AUTOTRANS_OCR_BASE_URL` 设成提供同名压缩包的镜像地址。
 
 ## 从源码运行
 
@@ -112,6 +114,14 @@ npm start
 | `BILI_AUTOTRANS_OCR_BASE_URL` | 封面文字识别模型压缩包的镜像地址 |
 | `HF_ENDPOINT` | 下载模型时用的 Hugging Face 镜像 |
 | `BILIBILI_COOKIE` | 可选的 B 站 Cookie（`SESSDATA`），用于获取字幕 |
+| `BILI_AUTOTRANS_OCR_THREADS` | 封面文字识别的线程数（1–8，默认取 CPU 核数的一半，最多 4） |
+| `BILI_AUTOTRANS_NO_BROWSER=1` | 启动时不打开浏览器 |
+| `LLAMA_MODEL_PATH` | 使用指定的 Index-Translate GGUF 文件，不用下载的那个 |
+| `TRANSLATOR_DEVICE` | 内置翻译模型用 `auto`（默认）、`gpu` 或 `cpu` |
+| `TRANSLATOR_ENGINE` | `auto`（默认）、`openai` 或 `llama-server` |
+| `TRANSLATOR_BASE_URL`、`TRANSLATOR_API_KEY`、`TRANSLATOR_API_MODEL` | 改用 OpenAI 兼容的服务器翻译，不用内置模型 |
+| `LLAMA_SERVER_BIN` | 改用指定的 `llama-server` 程序翻译（配合 `LLAMA_MODEL_PATH`） |
+| `SHERPA_VAD_URL` | Silero VAD 模型的备用下载地址 |
 
 运行测试：`npm test`。为当前平台构建应用包：`npm run build:bundle`。推送 `v*` 标签时，`.github/workflows/release.yml` 里的 GitHub Actions 会构建 Windows、macOS 和 Linux 的发布包。
 
@@ -138,8 +148,8 @@ npm start
    - 顶栏提供单一全局语言下拉框（共 23 种语言）。对 B 站支持服务端直译的语言，向 `wbi/view`、`archive/related`、`ranking/v2`、`wbi/index/top/feed/rcmd`、搜索、`x/v2/reply/wbi/main`、`x/v2/reply/reply` 及 Protobuf 弹幕接口 `x/v2/dm/wbi/web/seg.so` 注入 `x-bili-locale-json`，直接显示官方译文（标题、分 P、简介、相关推荐、评论、弹幕）。**这些内容不再用本地模型翻译。**
    - **字幕**由内置 **`IndexTeam/Index-Translate-2B-GGUF`（`Index-Translate-2B.Q4_K_M.gguf`）** 翻译为目标语言，支持外挂 CC / AI 字幕（`x/player/wbi/v2`，需登录）、双语实时渲染、时间轴跳播与 `.vtt` 导出。针对**日语**使用基于 JIS X 0208 差集的简体字集筛出残余中文，不误伤合法日语汉字。
    - **本地语音转文字（ASR）兜底**（[asr.js](./src/bilibili/asr.js)）：视频没有可用字幕时，按需触发本地 `sherpa-onnx-node` + `SenseVoiceSmall (int8)` + `Silero VAD` 流水线，由 `ffmpeg` 解码 16 kHz PCM 音频，经 `/api/asr/start`、`/api/asr/status`、`POST /api/asr/cancel` 把识别结果实时推送到字幕时间轴，再交给 `Index-Translate-2B` 翻译。
-   - **封面文字翻译**（[coverTranslate.js](./public/coverTranslate.js)、[ocrWorker.js](./public/ocrWorker.js)、[ocr.js](./src/bilibili/ocr.js)）：PaddleOCR PP-OCRv5 mobile（ONNX）由浏览器内的 Web Worker 运行，识别封面上的文字，再由本地翻译模型翻译并叠加到封面上。封面图经 `/api/cover` 同源代理读取。
-7. **动态 DASH MPD 与 Range 代理**（[mpd.js](./src/bilibili/mpd.js)、[server.js](./src/server.js)）：
+   - **封面文字翻译**（[coverTranslate.js](./public/coverTranslate.js)、[ocrWorker.js](./src/bilibili/ocrWorker.js)、[ocr.js](./src/bilibili/ocr.js)）：PaddleOCR PP-OCRv5 mobile（ONNX）在服务端的 worker 线程里运行（onnxruntime-web 的 WASM 后端，图片用 ffmpeg 解码），识别封面上的文字，再由本地翻译模型翻译并叠加到封面上。封面图经 `/api/cover` 同源代理读取。
+7. **动态 DASH MPD 与 Range 代理**（[mpd.js](./src/bilibili/mpd.js)、[streamProxy.js](./src/web/streamProxy.js)、[video.js](./src/web/routes/video.js)）：
    - 服务端将选定的视频轨与音频轨动态合成为 `isoff-on-demand:2011` DASH MPD XML。
    - `/api/stream` 代理向上游 B 站 CDN 注入 `Referer: https://www.bilibili.com/` 与伪装 `User-Agent`，完整转发 HTTP `Range` 请求以支持前端 `dash.js` 无缝音画同步与拖拽 Seek。
 

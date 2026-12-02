@@ -1,0 +1,146 @@
+/* ---------- Translated text on covers ---------- */
+
+.cover-tr-host {
+  container-type: inline-size;
+}
+
+.cover-tr {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+/* A new layer starts invisible and fades in; the layer it replaces fades out. */
+.cover-tr-enter,
+.cover-tr-leave {
+  opacity: 0 !important;
+}
+
+/* Step 1 of the translation: the lettering as read, in dashed boxes where it was found. */
+.cover-tr-draft-block {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1.5px dashed rgba(255, 255, 255, 0.9);
+  border-radius: 2px;
+  background: rgba(8, 8, 8, 0.55);
+  color: #fff;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  word-break: break-all;
+  text-shadow: 0 0 0.15em rgba(0, 0, 0, 0.9);
+}
+
+body[data-cover-mode='off'] .cover-tr {
+  display: none;
+}
+
+/* "All covers": the translation is always on and steps aside while the pointer is on the cover. */
+body[data-cover-mode='all'] .cover-tr {
+  opacity: 1;
+}
+
+body[data-cover-mode='all'] .cover-tr-host:hover .cover-tr {
+  opacity: 0;
+}
+
+/* "On hover": the translation shows only while the pointer is on the cover. */
+body[data-cover-mode='hover'] .cover-tr-host:hover .cover-tr {
+  opacity: 1;
+}
+
+.cover-tr-block {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: 94%;
+  box-sizing: border-box;
+  padding: 0.12em 0.4em;
+  border-radius: 0.2em;
+  /* Caption look used by video sites: white sans-serif on a dark box, with a soft shadow for edge clarity. */
+  background: rgba(8, 8, 8, 0.86);
+  color: #fff;
+  font-family: Roboto, 'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  text-shadow: 0 0 0.15em rgba(0, 0, 0, 0.9), 0 0.05em 0.1em rgba(0, 0, 0, 0.7);
+  text-align: center;
+  white-space: pre;
+  -webkit-font-smoothing: antialiased;
+}
+
+.cover-tr-host .thumb-duration {
+  z-index: 2;
+}
+
+/* Small spinner in the top-right corner of a cover while its text is being read and translated. */
+.cover-tr-host.cover-working::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #fff;
+  border-radius: 50%;
+  background: rgba(8, 8, 8, 0.45);
+  animation: spin 0.8s linear infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover-tr-host.cover-working::after {
+    animation-duration: 2.4s;
+  }
+}
+
+.system-notice-tag {
+  margin-right: 8px;
+  font-weight: 700;
+}
+
+.subtitle-cue-box {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: min(92%, calc(760px * var(--sub-scale, 1)));
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.subtitle-primary,
+.subtitle-secondary {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.subtitle-primary {
+  font-size: calc(clamp(0.88rem, 1.35vw, 1.15rem) * var(--sub-scale, 1));
+  font-weight: 600;
+  line-height: 1.28;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.subtitle-primary.pending { color: #e2e8f0; }
+
+.subtitle-secondary {
+  font-size: calc(clamp(0.72rem, 1vw, 0.88rem) * var(--sub-scale, 1));
+  line-height: 1.22;
+  color: #cbd5e1;
+}

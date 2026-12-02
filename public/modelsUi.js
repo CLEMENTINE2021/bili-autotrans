@@ -27,6 +27,8 @@ export function createModelsController({ elements, t, onModelInstalled, onModels
   let busyIds = new Set();
   let lastInstalled = new Map();
   let installQueue = [];
+  // Server mode: visitors on other computers can see the models but only the host machine manages them.
+  let readOnly = false;
 
   function isModalOpen() {
     return Boolean(elements.modelModal && !elements.modelModal.classList.contains('hidden'));
@@ -96,7 +98,7 @@ export function createModelsController({ elements, t, onModelInstalled, onModels
     const actions = document.createElement('div');
     actions.className = 'model-row-actions';
     const busy = busyIds.has(model.id);
-    if (model.managed) {
+    if (model.managed && !readOnly) {
       if (model.state === 'downloading') {
         actions.appendChild(makeButton(t('models.cancel'), 'header-btn', () => runAction('cancel', model), busy));
       } else if (model.installed) {
@@ -146,6 +148,11 @@ export function createModelsController({ elements, t, onModelInstalled, onModels
     box.classList.remove('hidden');
     const text = document.createElement('div');
     text.className = 'model-recommend-text';
+    if (readOnly) {
+      text.textContent = t('models.readOnly');
+      box.append(text);
+      return;
+    }
     if (pending.length === 0 && !anyDownloading() && queued === 0) {
       text.textContent = t('models.allInstalled');
       box.append(text);
@@ -206,6 +213,11 @@ export function createModelsController({ elements, t, onModelInstalled, onModels
     elements.modelList.replaceChildren(...sections);
   }
 
+  function applyPayload(json) {
+    if (typeof json?.readOnly === 'boolean') readOnly = json.readOnly;
+    applyCategories(json?.categories);
+  }
+
   function applyCategories(next) {
     if (!Array.isArray(next)) return;
     const prevInstalled = lastInstalled;
@@ -239,7 +251,7 @@ export function createModelsController({ elements, t, onModelInstalled, onModels
       const res = await fetch('/api/models');
       const json = await readJsonResponse(res);
       if (!res.ok || !json.ok) throw new Error(json.error || `HTTP ${res.status}`);
-      applyCategories(json.categories);
+      applyPayload(json);
     } catch (err) {
       if (isModalOpen()) showError(t('models.loadFailed', { error: err.message || '' }));
     }
@@ -258,7 +270,7 @@ export function createModelsController({ elements, t, onModelInstalled, onModels
       });
       const json = await readJsonResponse(res);
       busyIds.delete(model.id);
-      if (json.categories) applyCategories(json.categories);
+      if (json.categories) applyPayload(json);
       if (!res.ok || !json.ok) throw new Error(json.error || `HTTP ${res.status}`);
     } catch (err) {
       busyIds.delete(model.id);

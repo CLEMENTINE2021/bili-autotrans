@@ -1,34 +1,44 @@
-import { createAuthController } from './authUi.js?v=10';
-import { createCommentsController } from './commentsUi.js?v=9';
-import { DanmakuRenderer } from './danmakuRenderer.js?v=15';
+import { createAuthController } from './authUi.js';
+import { createCommentsController } from './commentsUi.js';
+import { DanmakuRenderer } from './danmakuRenderer.js';
 import {
   createI18n,
   formatCompactCount,
   formatLanguageOptionLabel,
   formatLocalizedDate,
   formatLocalizedDateTime,
-} from './i18n.js?v=3';
+} from './i18n.js';
 import {
   buildBilibiliVideoUrl,
   DEFAULT_TARGET_LANG,
   getBilibiliUrlLabel,
   TARGET_LANGUAGES,
-} from './langDetect.js?v=5';
-import { createModelsController } from './modelsUi.js?v=3';
-import { createSystemNotices } from './systemNotices.js?v=1';
-import { createSubtitleController } from './subtitleUi.js?v=36';
-import { createFeedTabsUi } from './feedTabsUi.js?v=1';
-import { filterItems } from './feedTabs.js?v=1';
-import { createCoverOcr } from './coverOcr.js?v=3';
+} from './langDetect.js';
+import { createModelsController } from './modelsUi.js';
+import { createSystemNotices } from './systemNotices.js';
+import { migrateStorageKeys, STORAGE_KEYS } from './storageKeys.js';
+import { createSubtitleController } from './subtitleUi.js';
+import { formatDuration, isVideoInput } from './format.js';
+import { createPlayerHud } from './playerHud.js';
+import { createPopMenus } from './popMenus.js';
+import {
+  compareVideoStreams,
+  isMimeSupported,
+  pickDefaultAudioIndex,
+  pickDefaultVideoIndex,
+} from './streamSelection.js';
+import { createFeedTabsUi } from './feedTabsUi.js';
+import { filterItems } from './feedTabs.js';
+import { createCoverOcr } from './coverOcr.js';
 import {
   COVER_SETTINGS_KEY,
   createCoverTranslator,
   createVisibilityObserver,
   loadCoverSettings,
-} from './coverTranslate.js?v=11';
+} from './coverTranslate.js';
 
-const PREFS_KEY = 'pipepipe_bili_danmaku_v1';
-const CODEC_RANK = { avc: 3, av1: 2, vp9: 2, hevc: 1 };
+migrateStorageKeys();
+const PREFS_KEY = STORAGE_KEYS.prefs;
 
 const $ = (id) => document.getElementById(id);
 
@@ -265,7 +275,6 @@ let lastTranslatorStatus = null;
 let lastDanmakuStatusKey = '';
 let lastFeedErrorState = null;
 let lastSearchSummaryState = null;
-let playerHudControls = null;
 
 const i18n = createI18n({ initialLocale: state.siteLang });
 const t = (key, vars) => i18n.t(key, vars);
@@ -328,6 +337,10 @@ elements.coverModeSelect.addEventListener('change', () => {
 });
 
 const danmakuRenderer = new DanmakuRenderer(elements.danmakuLayer, elements.videoPlayer);
+const popMenus = createPopMenus({ elements, t, getPlayback: () => state });
+const { closeHeaderPopMenus, isHeaderPopMenuOpen, renderQualityMenu, refreshHudMenus } = popMenus;
+// Created at boot, once the DOM wiring below has run.
+let playerHud = null;
 // Danmaku, titles and comments show only Bilibili's own translation (requested per site language);
 // nothing here is sent to the local translation model.
 danmakuRenderer.setTranslateEnabled(false);
@@ -335,14 +348,6 @@ danmakuRenderer.setTranslateEnabled(false);
 // ---------------------------------------------------------------------------
 // Formatting helpers
 // ---------------------------------------------------------------------------
-
-function formatDuration(sec) {
-  const s = Math.max(0, Math.floor(Number(sec) || 0));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const rem = String(s % 60).padStart(2, '0');
-  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${rem}` : `${m}:${rem}`;
-}
 
 function formatCount(n) {
   return formatCompactCount(n, state.siteLang);
@@ -354,16 +359,6 @@ function formatUnixTime(sec) {
 
 function formatDate(sec) {
   return formatLocalizedDate(sec, state.siteLang);
-}
-
-/** BV/av ids, bilibili.com and b23.tv links go straight to the player; anything else is a search. */
-function isVideoInput(text) {
-  const t = text.trim();
-  return (
-    /^BV[0-9A-Za-z]{10}([/?#].*)?$/.test(t) ||
-    /^av\d+([/?#].*)?$/i.test(t) ||
-    /^(https?:\/\/)?([\w-]+\.)*(bilibili\.com|b23\.tv)\//i.test(t)
-  );
 }
 
 // ---------------------------------------------------------------------------
@@ -392,25 +387,6 @@ function clearError() {
 // ---------------------------------------------------------------------------
 // Language + residual translation of titles
 // ---------------------------------------------------------------------------
-
-function closeHeaderPopMenus() {
-  for (const menu of elements.headerPopMenus) {
-    menu.classList.remove('open');
-    menu.querySelector('.header-pop-trigger')?.setAttribute('aria-expanded', 'false');
-    // A menu with sub-pages reopens on its first page.
-    const pop = menu.querySelector('.hud-pop');
-    if (pop?.querySelector('[data-hud-page]')) showHudPage(pop, 'main');
-  }
-}
-
-function isHeaderPopMenuOpen() {
-  return Array.from(elements.headerPopMenus).some((menu) => menu.classList.contains('open'));
-}
-
-function closeAllPopMenus() {
-  closeHudMenus();
-  closeHeaderPopMenus();
-}
 
 function syncSiteLangMenu() {
   const selectedCode = elements.siteLangSelect?.value || state.siteLang;
@@ -921,41 +897,6 @@ function routeFromUrl() {
 // Playback
 // ---------------------------------------------------------------------------
 
-function isMimeSupported(mimeType, codec) {
-  if (!codec || typeof window.MediaSource?.isTypeSupported !== 'function') return true;
-  return MediaSource.isTypeSupported(`${mimeType}; codecs="${codec}"`);
-}
-
-function compareVideoStreams(a, b) {
-  if (b.id !== a.id) return b.id - a.id;
-  if (b.fps !== a.fps) return b.fps - a.fps;
-  return (CODEC_RANK[b.codecFamily] || 0) - (CODEC_RANK[a.codecFamily] || 0);
-}
-
-function pickPlayable(streams, isPlayable, compare) {
-  if (!streams.length) return -1;
-  const supported = streams.filter(isPlayable);
-  const pool = [...(supported.length ? supported : streams)].sort(compare);
-  return pool[0].index;
-}
-
-function pickDefaultVideoIndex(streams) {
-  return pickPlayable(
-    streams,
-    (s) => isMimeSupported(s.mimeType, s.codec),
-    (a, b) => compareVideoStreams(a, b) || b.bandwidth - a.bandwidth
-  );
-}
-
-// Highest-bitrate audio the browser can decode (Hi-Res FLAC / Dolby included when supported).
-function pickDefaultAudioIndex(streams) {
-  return pickPlayable(
-    streams,
-    (s) => isMimeSupported(s.mimeType, s.codec),
-    (a, b) => b.bandwidth - a.bandwidth
-  );
-}
-
 function destroyDashPlayer() {
   if (state.dashPlayer) {
     try {
@@ -1449,520 +1390,6 @@ const authUi = createAuthController({
 });
 
 // ---------------------------------------------------------------------------
-// Player HUD
-// ---------------------------------------------------------------------------
-
-async function toggleStageFullscreen() {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await elements.videoStage.requestFullscreen?.();
-  } catch (err) {
-    showError(t('player.fullscreenError', { error: err.message }));
-  }
-}
-
-// ---------------------------------------------------------------------------
-// HUD menus (quality / speed / subtitles / settings inside the video)
-// Each menu list mirrors a hidden <select>, so stream/subtitle code keeps
-// driving the <select> and the menu re-renders from it.
-// ---------------------------------------------------------------------------
-
-const hudMenuRenderers = [];
-
-function eventCameFrom(e, selector) {
-  return e.composedPath().some((el) => el instanceof Element && el.matches(selector));
-}
-
-function isHudMenuOpen() {
-  return Boolean(document.querySelector('.hud-menu.open'));
-}
-
-function showHudPage(pop, page) {
-  for (const el of pop.querySelectorAll('[data-hud-page]')) {
-    el.classList.toggle('hidden', el.dataset.hudPage !== page);
-  }
-}
-
-function closeHudMenus() {
-  for (const menu of elements.hudMenus) {
-    menu.classList.remove('open');
-    const pop = menu.querySelector('.hud-pop');
-    if (pop.querySelector('[data-hud-page]')) showHudPage(pop, 'main');
-  }
-}
-
-function shortOptionLabel(select, fallback) {
-  const opt = select.options[select.selectedIndex];
-  if (!opt) return fallback;
-  const suffix = t('common.unsupportedSuffix');
-  let label = opt.textContent.split(' · ')[0].replace(/（不支持）$/, '');
-  if (suffix && label.endsWith(suffix)) label = label.slice(0, -suffix.length);
-  return label;
-}
-
-function updateHudTriggers() {
-  const speed = elements.speedSelect.value;
-  elements.hudSpeedBtn.textContent = speed === '1' ? t('player.speed') : `${speed}x`;
-  elements.hudDanmakuHint.textContent =
-    `${shortOptionLabel(elements.danmakuOpacitySelect, '')} · ${shortOptionLabel(elements.danmakuDensitySelect, '')}`;
-  elements.hudSubtitleHint.textContent = t('subtitle.hudSizeHint', {
-    size: shortOptionLabel(elements.subtitleSizeSelect, ''),
-  });
-  elements.hudSubtitleBtn.classList.toggle('active', elements.subtitleToggleBtn.classList.contains('active'));
-}
-
-// Quality menu: resolutions on the main page, codecs of the current resolution
-// on the advanced page. Both drive the hidden #videoTrackSelect.
-const CODEC_LABELS = { avc: 'AVC (H.264)', hevc: 'HEVC (H.265)', av1: 'AV1', vp9: 'VP9' };
-
-function codecLabel(family) {
-  return CODEC_LABELS[family] || String(family || '').toUpperCase();
-}
-
-function currentVideoStream() {
-  return state.data?.videoStreams.find((s) => s.index === state.selectedVideoIdx) || null;
-}
-
-function isStreamPlayable(s) {
-  return isMimeSupported(s.mimeType, s.codec);
-}
-
-/** Best stream for a resolution, keeping the current codec when it is available there. */
-function pickStreamForResolution(id, preferredFamily) {
-  const candidates = state.data.videoStreams.filter((s) => s.id === id);
-  const playable = candidates.filter(isStreamPlayable);
-  const pool = playable.length ? playable : candidates;
-  return (
-    pool.find((s) => s.codecFamily === preferredFamily) ||
-    [...pool].sort((a, b) => compareVideoStreams(a, b) || b.bandwidth - a.bandwidth)[0]
-  );
-}
-
-function selectVideoStream(stream) {
-  if (!stream || stream.index === state.selectedVideoIdx) return;
-  elements.videoTrackSelect.value = String(stream.index);
-  elements.videoTrackSelect.dispatchEvent(new Event('change'));
-}
-
-function createHudOption(label, { active = false, disabled = false, title = '', onPick }) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = `hud-opt${active ? ' active' : ''}`;
-  btn.textContent = label;
-  btn.title = title || label;
-  btn.disabled = disabled;
-  btn.addEventListener('click', onPick);
-  return btn;
-}
-
-function renderQualityMenu() {
-  const data = state.data;
-  const current = currentVideoStream();
-  const locked = !data || data.deliveryMode !== 'dash';
-  elements.resolutionList.innerHTML = '';
-  elements.codecList.innerHTML = '';
-
-  if (data) {
-    const unsupportedSuffix = t('common.unsupportedSuffix');
-    const byResolution = new Map();
-    for (const s of [...data.videoStreams].sort(compareVideoStreams)) {
-      if (!byResolution.has(s.id)) byResolution.set(s.id, s);
-    }
-    for (const [id, s] of byResolution) {
-      const playable = data.videoStreams.some((x) => x.id === id && isStreamPlayable(x));
-      elements.resolutionList.appendChild(createHudOption(`${s.resolution}${playable ? '' : unsupportedSuffix}`, {
-        active: current?.id === id,
-        disabled: locked,
-        onPick: () => {
-          if (current?.id !== id) selectVideoStream(pickStreamForResolution(id, current?.codecFamily));
-          closeHudMenus();
-        },
-      }));
-    }
-
-    const sameResolution = current
-      ? data.videoStreams
-        .filter((s) => s.id === current.id)
-        .sort((a, b) => (CODEC_RANK[b.codecFamily] || 0) - (CODEC_RANK[a.codecFamily] || 0))
-      : [];
-    for (const s of sameResolution) {
-      const supported = isStreamPlayable(s);
-      elements.codecList.appendChild(createHudOption(`${codecLabel(s.codecFamily)}${supported ? '' : unsupportedSuffix}`, {
-        active: s.index === current.index,
-        disabled: locked || !supported,
-        title: `${s.codec} · ${Math.round(s.bandwidth / 1000)} kbps`,
-        onPick: () => {
-          selectVideoStream(s);
-          closeHudMenus();
-        },
-      }));
-    }
-  }
-
-  elements.hudQualityBtn.textContent = current ? current.resolution.split(' ')[0] : t('player.quality');
-  elements.hudCodecHint.textContent = current ? codecLabel(current.codecFamily).split(' ')[0] : '';
-}
-
-function mirrorSelectInto(section) {
-  const select = $(section.dataset.mirror);
-  const list = section.querySelector('.hud-opt-list');
-  const closeOnPick = section.hasAttribute('data-close-on-pick');
-  // A menu that holds several lists (data-keep-trigger) keeps its own button label.
-  const hostTrigger = section.hasAttribute('data-keep-trigger')
-    ? null
-    : section.closest('.header-pop-menu')?.querySelector('.header-pop-trigger');
-
-  // Update highlight in place. Rebuilding the buttons on every pick would detach
-  // the clicked element mid-click, and the stage would treat it as a video click.
-  const syncActive = () => {
-    for (const btn of list.children) {
-      const isSelected = btn.dataset.value === select.value;
-      btn.classList.toggle('active', isSelected);
-      btn.setAttribute('aria-selected', String(isSelected));
-      btn.disabled = select.disabled;
-    }
-    if (hostTrigger) {
-      const selectedOpt = select.options[select.selectedIndex];
-      hostTrigger.textContent = selectedOpt
-        ? selectedOpt.dataset.shortLabel || selectedOpt.textContent
-        : '';
-      hostTrigger.disabled = Boolean(select.disabled);
-    }
-    section.classList.toggle('hidden', select.options.length === 0 || select.classList.contains('hidden'));
-    updateHudTriggers();
-  };
-
-  const rebuild = () => {
-    list.innerHTML = '';
-    for (const opt of select.options) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'hud-opt';
-      btn.setAttribute('role', 'option');
-      btn.dataset.value = opt.value;
-      btn.textContent = opt.textContent;
-      btn.title = opt.title || opt.textContent;
-      btn.addEventListener('click', () => {
-        if (select.value !== opt.value) {
-          select.value = opt.value;
-          select.dispatchEvent(new Event('change'));
-        }
-        if (closeOnPick) closeAllPopMenus();
-      });
-      list.appendChild(btn);
-    }
-    syncActive();
-  };
-
-  new MutationObserver((mutations) => {
-    if (mutations.some((m) => m.type === 'childList')) rebuild();
-    else syncActive();
-  }).observe(select, {
-    childList: true,
-    subtree: true,
-    characterData: true,
-    attributes: true,
-    attributeFilter: ['class', 'disabled'],
-  });
-  select.addEventListener('change', syncActive);
-  hudMenuRenderers.push(rebuild);
-}
-
-function refreshHudMenus() {
-  for (const render of hudMenuRenderers) render();
-}
-
-function setupHeaderPopMenus() {
-  for (const menu of elements.headerPopMenus) {
-    const trigger = menu.querySelector('.header-pop-trigger');
-    if (!trigger) continue;
-    trigger.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const willOpen = !menu.classList.contains('open');
-      closeAllPopMenus();
-      menu.classList.toggle('open', willOpen);
-      trigger.setAttribute('aria-expanded', String(willOpen));
-    });
-  }
-
-  document.addEventListener('click', (e) => {
-    if (!eventCameFrom(e, '.header-pop-menu')) {
-      closeHeaderPopMenus();
-    }
-  });
-}
-
-function setupHudMenus() {
-  for (const section of document.querySelectorAll('.hud-pop-section[data-mirror]')) {
-    mirrorSelectInto(section);
-  }
-  new MutationObserver(updateHudTriggers).observe(elements.subtitleToggleBtn, {
-    attributes: true,
-    attributeFilter: ['class'],
-  });
-
-  for (const menu of elements.hudMenus) {
-    const trigger = menu.querySelector('.hud-menu-trigger');
-    const pop = menu.querySelector('.hud-pop');
-    trigger.addEventListener('click', () => {
-      const willOpen = !menu.classList.contains('open');
-      closeAllPopMenus();
-      if (!willOpen) return;
-      // Keep the popup inside the (possibly small) video stage.
-      pop.style.maxHeight = `${Math.max(120, elements.videoStage.clientHeight - 70)}px`;
-      menu.classList.add('open');
-      elements.videoStage.classList.remove('hud-hidden');
-    });
-  }
-
-  for (const btn of document.querySelectorAll('[data-hud-goto]')) {
-    btn.addEventListener('click', () => showHudPage(btn.closest('.hud-pop'), btn.dataset.hudGoto));
-  }
-
-  document.addEventListener('click', (e) => {
-    if (!eventCameFrom(e, '.hud-menu')) closeHudMenus();
-  });
-}
-
-function setupPlayerHud() {
-  const video = elements.videoPlayer;
-  const stage = elements.videoStage;
-  let hudHideTimer = null;
-  let clickPlayTimer = null;
-  let isScrubbing = false;
-
-  const isPlaying = () => !video.paused && !video.ended;
-  const getDuration = () =>
-    Number.isFinite(video.duration) && video.duration > 0 ? video.duration : Number(state.data?.duration) || 0;
-
-  const canHideHud = () => isPlaying() && !isScrubbing && !isHudMenuOpen();
-  const revealHud = () => {
-    stage.classList.remove('hud-hidden');
-    clearTimeout(hudHideTimer);
-    hudHideTimer = null;
-    if (canHideHud()) {
-      hudHideTimer = setTimeout(() => {
-        if (canHideHud()) stage.classList.add('hud-hidden');
-      }, 2500);
-    }
-  };
-
-  const togglePlayPause = () => {
-    if (isPlaying()) video.pause();
-    else video.play().catch(() => {});
-  };
-
-  const syncPlayPause = () => {
-    const playing = isPlaying();
-    elements.playPauseBtn.classList.toggle('is-playing', playing);
-    elements.playPauseBtn.setAttribute('aria-label', playing ? t('player.pause') : t('player.play'));
-    stage.classList.toggle('paused', !playing);
-    revealHud();
-  };
-
-  const syncTime = () => {
-    const duration = getDuration();
-    const cur = Number.isFinite(video.currentTime) ? video.currentTime : 0;
-    elements.timeDisplay.textContent = `${formatDuration(cur)} / ${formatDuration(duration)}`;
-    if (duration <= 0) return;
-    if (!isScrubbing) {
-      const pct = Math.max(0, Math.min(100, (cur / duration) * 100));
-      elements.playerSeekFill.style.width = `${pct}%`;
-      elements.playerSeekInput.value = String(Math.round(pct * 10));
-    }
-    if (video.buffered?.length > 0) {
-      const bufEnd = video.buffered.end(video.buffered.length - 1);
-      elements.playerSeekBuffered.style.width = `${Math.max(0, Math.min(100, (bufEnd / duration) * 100))}%`;
-    }
-  };
-
-  const syncVolume = () => {
-    const effective = video.muted ? 0 : video.volume;
-    elements.volumeRange.value = String(effective);
-    const muted = effective <= 0.01;
-    elements.muteBtn.textContent = muted ? t('player.unmute') : t('player.mute');
-    elements.muteBtn.classList.toggle('active', muted);
-    elements.volumeValue.textContent = `${Math.round(effective * 100)}%`;
-    elements.hudVolumeBtn.textContent = muted ? t('player.muted') : t('player.volume');
-    elements.hudVolumeBtn.classList.toggle('active', muted);
-  };
-
-  const syncFullscreen = () => {
-    const isFs = Boolean(document.fullscreenElement);
-    elements.stageFullscreenBtn.classList.toggle('is-fullscreen', isFs);
-    elements.stageFullscreenBtn.setAttribute(
-      'aria-label',
-      isFs ? t('player.exitFullscreen') : t('player.fullscreen')
-    );
-    danmakuRenderer.stageWidth = elements.danmakuLayer.clientWidth || danmakuRenderer.stageWidth;
-    danmakuRenderer.stageHeight = elements.danmakuLayer.clientHeight || danmakuRenderer.stageHeight;
-    revealHud();
-  };
-
-  elements.playPauseBtn.addEventListener('click', togglePlayPause);
-  elements.stageFullscreenBtn.addEventListener('click', toggleStageFullscreen);
-  elements.muteBtn.addEventListener('click', () => {
-    video.muted = !video.muted;
-    if (!video.muted && video.volume === 0) video.volume = 0.75;
-    revealHud();
-  });
-
-  elements.volumeRange.addEventListener('input', () => {
-    const val = Number.parseFloat(elements.volumeRange.value);
-    if (Number.isFinite(val)) {
-      video.volume = val;
-      video.muted = val <= 0.001;
-    }
-    revealHud();
-  });
-
-  elements.playerSeekInput.addEventListener('input', () => {
-    isScrubbing = true;
-    const duration = getDuration();
-    const pct = (Number(elements.playerSeekInput.value) || 0) / 10;
-    elements.playerSeekFill.style.width = `${pct}%`;
-    if (duration > 0) {
-      elements.timeDisplay.textContent = `${formatDuration((pct / 100) * duration)} / ${formatDuration(duration)}`;
-    }
-    revealHud();
-  });
-
-  elements.playerSeekInput.addEventListener('change', () => {
-    const duration = getDuration();
-    const ratio = (Number(elements.playerSeekInput.value) || 0) / 1000;
-    if (duration > 0) video.currentTime = Math.max(0, Math.min(duration, duration * ratio));
-    isScrubbing = false;
-    revealHud();
-  });
-
-  stage.addEventListener('mousemove', revealHud);
-  stage.addEventListener('mouseleave', () => {
-    if (canHideHud()) stage.classList.add('hud-hidden');
-  });
-
-  // Single click toggles play; double click toggles fullscreen.
-  stage.addEventListener('click', (e) => {
-    if (eventCameFrom(e, '#playerControlsOverlay')) return;
-    if (isHudMenuOpen()) {
-      closeHudMenus();
-      return;
-    }
-    revealHud();
-    clearTimeout(clickPlayTimer);
-    clickPlayTimer = setTimeout(() => {
-      clickPlayTimer = null;
-      togglePlayPause();
-    }, 180);
-  });
-
-  stage.addEventListener('dblclick', (e) => {
-    if (eventCameFrom(e, '#playerControlsOverlay')) return;
-    clearTimeout(clickPlayTimer);
-    clickPlayTimer = null;
-    toggleStageFullscreen();
-  });
-
-  document.addEventListener('fullscreenchange', async () => {
-    // Keep danmaku/HUD visible if the browser fullscreens the bare <video>.
-    if (document.fullscreenElement === video && stage.requestFullscreen) {
-      try {
-        await document.exitFullscreen();
-        await stage.requestFullscreen();
-      } catch {
-        // ignore fallback failure
-      }
-      return;
-    }
-    syncFullscreen();
-  });
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && isHeaderPopMenuOpen()) {
-      closeHeaderPopMenus();
-      return;
-    }
-    if (e.key === 'Escape' && authUi.isModalOpen()) {
-      authUi.closeModal();
-      return;
-    }
-    if (e.key === 'Escape' && modelsUi.isModalOpen()) {
-      modelsUi.closeModal();
-      return;
-    }
-    if (elements.playerSection.classList.contains('hidden')) return;
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
-
-    if (e.key === 'Escape' && isHudMenuOpen()) {
-      closeHudMenus();
-      return;
-    }
-    const k = e.key.toLowerCase();
-    if (k === ' ' || k === 'k') {
-      if (e.target.tagName === 'BUTTON') return;
-      e.preventDefault();
-      togglePlayPause();
-    } else if (k === 'f') {
-      e.preventDefault();
-      toggleStageFullscreen();
-    } else if (k === 'm') {
-      e.preventDefault();
-      elements.muteBtn.click();
-    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault();
-      const dur = Number.isFinite(video.duration) ? video.duration : Infinity;
-      const delta = e.key === 'ArrowLeft' ? -5 : 5;
-      video.currentTime = Math.max(0, Math.min(dur, (video.currentTime || 0) + delta));
-      revealHud();
-    }
-  });
-
-  video.addEventListener('play', syncPlayPause);
-  video.addEventListener('pause', syncPlayPause);
-  video.addEventListener('ended', syncPlayPause);
-  video.addEventListener('timeupdate', syncTime);
-  video.addEventListener('progress', syncTime);
-  video.addEventListener('loadedmetadata', syncTime);
-  video.addEventListener('volumechange', syncVolume);
-
-  const ambientCtx = elements.ambientCanvas.getContext('2d', { willReadFrequently: false });
-  let ambientTimer = null;
-  const paintAmbient = () => {
-    if (video.readyState < 2) return;
-    try {
-      ambientCtx.drawImage(video, 0, 0, elements.ambientCanvas.width, elements.ambientCanvas.height);
-    } catch {
-      // ignore frames that cannot be sampled
-    }
-  };
-  const syncAmbient = () => {
-    clearInterval(ambientTimer);
-    ambientTimer = null;
-    paintAmbient();
-    if (isPlaying()) ambientTimer = setInterval(paintAmbient, 400);
-  };
-  video.addEventListener('play', syncAmbient);
-  video.addEventListener('pause', syncAmbient);
-  video.addEventListener('seeked', paintAmbient);
-  video.addEventListener('loadeddata', paintAmbient);
-  video.addEventListener('emptied', () => {
-    clearInterval(ambientTimer);
-    ambientCtx.clearRect(0, 0, elements.ambientCanvas.width, elements.ambientCanvas.height);
-  });
-
-  syncPlayPause();
-  syncTime();
-  syncVolume();
-  syncFullscreen();
-  return {
-    refresh: () => {
-      syncPlayPause();
-      syncVolume();
-      syncFullscreen();
-    },
-  };
-}
-
-// ---------------------------------------------------------------------------
 // Event wiring
 // ---------------------------------------------------------------------------
 
@@ -2043,6 +1470,7 @@ elements.refreshSessionBtn.addEventListener('click', async () => {
   try {
     const json = await (await fetch('/api/refresh-session', { method: 'POST' })).json();
     if (json.ok) updateSessionStatus(json.visitorSession);
+    else elements.sessionText.textContent = t('auth.visitorRefreshFailed', { error: json.error || '' });
   } catch (err) {
     elements.sessionText.textContent = t('auth.visitorRefreshFailed', { error: err.message });
   } finally {
@@ -2144,7 +1572,7 @@ function applyUiLanguage() {
   if (lastTranslatorStatus) updateTranslatorStatus(lastTranslatorStatus);
   populateStreamSelectors(state.data);
   refreshHudMenus();
-  playerHudControls?.refresh();
+  playerHud?.refresh();
   updateDanmakuControls(lastDanmakuStatusKey);
   subtitleUi.syncPrefsUi();
   commentsUi.refreshI18n();
@@ -2189,9 +1617,36 @@ window.addEventListener('popstate', routeFromUrl);
 // Boot
 // ---------------------------------------------------------------------------
 
-setupHeaderPopMenus();
-setupHudMenus();
-playerHudControls = setupPlayerHud();
+popMenus.setup();
+playerHud = createPlayerHud({
+  elements,
+  t,
+  getDuration: () => state.data?.duration,
+  menus: popMenus,
+  onStageResize: () => {
+    danmakuRenderer.stageWidth = elements.danmakuLayer.clientWidth || danmakuRenderer.stageWidth;
+    danmakuRenderer.stageHeight = elements.danmakuLayer.clientHeight || danmakuRenderer.stageHeight;
+  },
+  showError,
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && isHeaderPopMenuOpen()) {
+    closeHeaderPopMenus();
+    return;
+  }
+  if (e.key === 'Escape' && authUi.isModalOpen()) {
+    authUi.closeModal();
+    return;
+  }
+  if (e.key === 'Escape' && modelsUi.isModalOpen()) {
+    modelsUi.closeModal();
+    return;
+  }
+  if (elements.playerSection.classList.contains('hidden')) return;
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+  playerHud?.handleKeydown(e);
+});
 loadPrefs();
 state.listLang = null;
 state.listMode = 'none';

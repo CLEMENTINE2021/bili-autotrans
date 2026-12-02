@@ -5,8 +5,9 @@
  * plus filters applied to whatever comes back (blocked words, duration, minimum views).
  * Tabs live in localStorage; nothing is sent anywhere except the usual feed / search requests.
  */
+import { STORAGE_KEYS } from './storageKeys.js';
 
-export const FEED_TABS_STORAGE_KEY = 'biliAutoTrans.feedTabs';
+export const FEED_TABS_STORAGE_KEY = STORAGE_KEYS.feedTabs;
 export const MAX_FEED_TABS = 12;
 export const CUSTOM_KIND_PREFIX = 'custom:';
 

@@ -79,3 +79,23 @@ test('filterItems applies blocked words, duration limits and minimum views', () 
   assert.deepEqual(filterItems(items, { minDurationMin: 1, maxDurationMin: 60 }).map((i) => i.title), ['正常视频', '抽奖活动', '冷门']);
   assert.deepEqual(filterItems(items, { minViews: 1000 }).map((i) => i.title), ['正常视频', '抽奖活动', '短片', '超长直播']);
 });
+
+test('migrateStorageKeys moves settings saved under old key names and keeps newer values', async () => {
+  const { migrateStorageKeys, STORAGE_KEYS } = await import('../public/storageKeys.js');
+  const data = new Map([
+    ['pipepipe_bili_danmaku_v1', '{"opacity":0.5}'],
+    ['biliweb.loginPromptDismissed', '1'],
+    [STORAGE_KEYS.loginPromptDismissed, '0'],
+  ]);
+  const storage = {
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => data.set(k, String(v)),
+    removeItem: (k) => data.delete(k),
+  };
+  migrateStorageKeys(storage);
+  assert.equal(data.get(STORAGE_KEYS.prefs), '{"opacity":0.5}');
+  assert.equal(data.get(STORAGE_KEYS.loginPromptDismissed), '0', 'an existing new value wins');
+  assert.equal(data.has('pipepipe_bili_danmaku_v1'), false);
+  assert.equal(data.has('biliweb.loginPromptDismissed'), false);
+  migrateStorageKeys({ getItem() { throw new Error('denied'); } });
+});

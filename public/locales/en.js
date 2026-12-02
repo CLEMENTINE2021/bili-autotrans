@@ -410,6 +410,7 @@ export default {
   'models.installAll': 'Install all missing models ({count}, about {size})',
   'models.installingAll': 'Installing all models one by one, {count} left',
   'models.allInstalled': 'All models are installed.',
+  'models.readOnly': 'Models are managed on the computer running the app; here you can only view them.',
   'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': 'Translate to Chinese',
   'header.searchTranslating': '…',

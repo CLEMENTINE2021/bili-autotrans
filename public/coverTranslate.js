@@ -11,10 +11,11 @@
  * Neither runs unless the matching model is installed; the first time one is missing, `onMissingModel` is
  * called once so the page can point the user at the model manager.
  */
-import { groupLines } from './ocrCore.js?v=2';
-import { needsResidualTranslation } from './langDetect.js?v=5';
+import { groupLines } from './ocrCore.js';
+import { needsResidualTranslation } from './langDetect.js';
+import { STORAGE_KEYS } from './storageKeys.js';
 
-export const COVER_SETTINGS_KEY = 'biliAutoTrans.coverTranslate';
+export const COVER_SETTINGS_KEY = STORAGE_KEYS.coverTranslate;
 export const COVER_MODES = ['off', 'hover', 'all'];
 const DEFAULT_SETTINGS = { mode: 'hover' };
 const HOVER_DELAY_MS = 250;

@@ -7,7 +7,7 @@ import {
   normalizeTab,
   parseKeywordList,
   saveTabs,
-} from './feedTabs.js?v=1';
+} from './feedTabs.js';
 
 /**
  * Custom home tabs: the tab buttons, the "+" / edit buttons and the editor dialog.

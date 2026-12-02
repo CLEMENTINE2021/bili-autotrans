@@ -1,4 +1,6 @@
-import { defaultTranslate } from './i18n.js?v=3';
+import { createBrowserImportPanel } from './authBrowserImport.js';
+import { defaultTranslate } from './i18n.js';
+import { STORAGE_KEYS } from './storageKeys.js';
 
 /**
  * Controls the top-bar Bilibili account entry and PipePipe-inspired login / access-control modal
@@ -15,17 +17,29 @@ async function readJsonResponse(res, t = defaultTranslate) {
   }
 }
 
-const LOGIN_PROMPT_DISMISSED_KEY = 'biliweb.loginPromptDismissed';
+/** Calls an /api/auth endpoint and returns its JSON; a non-2xx status or `ok: false` throws its error. */
+async function requestJson(url, { method = 'GET', body, t = defaultTranslate } = {}) {
+  const init = { method };
+  if (body !== undefined) {
+    init.headers = { 'Content-Type': 'application/json' };
+    init.body = JSON.stringify(body);
+  }
+  const res = await fetch(url, init);
+  const json = await readJsonResponse(res, t);
+  if (!res.ok || !json.ok) throw new Error(json.error || `HTTP ${res.status}`);
+  return json;
+}
+
+const LOGIN_PROMPT_DISMISSED_KEY = STORAGE_KEYS.loginPromptDismissed;
 
 export function createAuthController({ elements, state, onAuthChanged, t = defaultTranslate }) {
-  let browserScanGen = 0;
   let pollTimer = null;
   let pollGen = 0;
   let activeQrKey = '';
   let manualQrMode = false;
   let lastAuthJson = '';
   let lastQrMsg = null;
-  let lastBrowserState = null;
+  const api = (url, options = {}) => requestJson(url, { ...options, t });
 
   function stopPolling() {
     pollGen += 1;
@@ -176,6 +190,18 @@ export function createAuthController({ elements, state, onAuthChanged, t = defau
     }
   }
 
+  const browserImport = createBrowserImportPanel({
+    elements,
+    t,
+    requestJson: api,
+    showModalError,
+    onImported: (auth) => {
+      manualQrMode = false;
+      applyAuthStatus(auth, { notify: true });
+      closeModal();
+    },
+  });
+
   async function refreshQrCode() {
     stopPolling();
     activeQrKey = '';
@@ -188,12 +214,8 @@ export function createAuthController({ elements, state, onAuthChanged, t = defau
 
     const gen = pollGen;
     try {
-      const res = await fetch('/api/auth/qrcode', { method: 'POST' });
-      const json = await readJsonResponse(res, t);
+      const json = await api('/api/auth/qrcode', { method: 'POST' });
       if (gen !== pollGen || !isModalOpen()) return;
-      if (!res.ok || !json.ok) {
-        throw new Error(json.error || `HTTP ${res.status}`);
-      }
       activeQrKey = json.qrcodeKey || '';
       if (elements.authQrBox && json.qrSvg) {
         elements.authQrBox.innerHTML = json.qrSvg;
@@ -214,12 +236,8 @@ export function createAuthController({ elements, state, onAuthChanged, t = defau
       pollTimer = null;
       if (gen !== pollGen || !isModalOpen() || qrcodeKey !== activeQrKey) return;
       try {
-        const res = await fetch(`/api/auth/qrcode/poll?key=${encodeURIComponent(qrcodeKey)}`);
-        const json = await readJsonResponse(res, t);
+        const json = await api(`/api/auth/qrcode/poll?key=${encodeURIComponent(qrcodeKey)}`);
         if (gen !== pollGen || !isModalOpen() || qrcodeKey !== activeQrKey) return;
-        if (!res.ok || !json.ok) {
-          throw new Error(json.error || `HTTP ${res.status}`);
-        }
 
         if (json.status === 'waiting') {
           setQrStatusKey('auth.qrWaiting');
@@ -253,110 +271,6 @@ export function createAuthController({ elements, state, onAuthChanged, t = defau
     }, 2000);
   }
 
-  function renderBrowserList(items) {
-    const list = elements.authBrowserList;
-    if (!list) return;
-    list.replaceChildren();
-    for (const item of items) {
-      list.appendChild(item);
-    }
-  }
-
-  function makeBrowserNote(text, tone = '') {
-    const note = document.createElement('div');
-    note.className = `meta-text auth-browser-note${tone ? ` is-${tone}` : ''}`;
-    note.textContent = text;
-    return note;
-  }
-
-  function renderBrowserSourcesState() {
-    if (!lastBrowserState) return;
-    if (lastBrowserState.kind === 'scanning') {
-      renderBrowserList([makeBrowserNote(t('auth.browserScanning'))]);
-      return;
-    }
-    if (lastBrowserState.kind === 'empty') {
-      renderBrowserList([makeBrowserNote(t('auth.browserNone'))]);
-      return;
-    }
-    if (lastBrowserState.kind === 'error') {
-      renderBrowserList([makeBrowserNote(lastBrowserState.message || t('auth.browserScanFailed'), 'bad')]);
-      return;
-    }
-    if (lastBrowserState.kind === 'list') {
-      renderBrowserList(lastBrowserState.sources.map((source) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'hud-opt auth-browser-item';
-        btn.title = t('auth.browserImportTitle', { label: source.label });
-        const name = document.createElement('span');
-        name.className = 'auth-browser-name';
-        name.textContent = source.uname ? `${source.browserLabel || source.label} · ${source.uname}` : source.label;
-        const action = document.createElement('span');
-        action.className = 'auth-browser-action';
-        action.textContent = t('auth.browserImport');
-        btn.append(name, action);
-        btn.addEventListener('click', () => importFromBrowser(source, btn));
-        return btn;
-      }));
-    }
-  }
-
-  async function importFromBrowser(source, btn) {
-    showModalError('');
-    const buttons = elements.authBrowserList?.querySelectorAll('button') || [];
-    buttons.forEach((b) => { b.disabled = true; });
-    const label = btn.querySelector('.auth-browser-action');
-    if (label) label.textContent = t('auth.browserImporting');
-    try {
-      const res = await fetch('/api/auth/browser-import', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: source.id }),
-      });
-      const json = await readJsonResponse(res, t);
-      if (!res.ok || !json.ok) {
-        throw new Error(json.error || `HTTP ${res.status}`);
-      }
-      manualQrMode = false;
-      applyAuthStatus(json.auth, { notify: true });
-      closeModal();
-    } catch (err) {
-      showModalError(err.message || t('auth.browserImportFailed'));
-      buttons.forEach((b) => { b.disabled = false; });
-      if (label) label.textContent = t('auth.browserImport');
-    }
-  }
-
-  async function scanBrowserSources() {
-    if (!elements.authBrowserList) return;
-    const gen = ++browserScanGen;
-    lastBrowserState = { kind: 'scanning' };
-    renderBrowserSourcesState();
-    try {
-      const res = await fetch('/api/auth/browser-sources');
-      const json = await readJsonResponse(res, t);
-      if (gen !== browserScanGen) return;
-      if (!res.ok || !json.ok) {
-        throw new Error(json.error || `HTTP ${res.status}`);
-      }
-      // Hide browsers without a Bilibili login and those whose login Bilibili rejected as expired.
-      const sources = (Array.isArray(json.sources) ? json.sources : [])
-        .filter((s) => s.hasBiliLogin && s.loginStatus !== 'expired');
-      if (sources.length === 0) {
-        lastBrowserState = { kind: 'empty' };
-        renderBrowserSourcesState();
-        return;
-      }
-      lastBrowserState = { kind: 'list', sources };
-      renderBrowserSourcesState();
-    } catch (err) {
-      if (gen !== browserScanGen) return;
-      lastBrowserState = { kind: 'error', message: err.message || '' };
-      renderBrowserSourcesState();
-    }
-  }
-
   function openModal({ startQr = false } = {}) {
     if (!elements.authModal) return;
     manualQrMode = Boolean(startQr);
@@ -366,7 +280,7 @@ export function createAuthController({ elements, state, onAuthChanged, t = defau
 
     if (!state.auth?.loggedIn || manualQrMode) {
       refreshQrCode();
-      scanBrowserSources();
+      browserImport.scan();
     }
   }
 
@@ -408,15 +322,7 @@ export function createAuthController({ elements, state, onAuthChanged, t = defau
     };
     showModalError('');
     try {
-      const res = await fetch('/api/auth/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const json = await readJsonResponse(res, t);
-      if (!res.ok || !json.ok) {
-        throw new Error(json.error || `HTTP ${res.status}`);
-      }
+      const json = await api('/api/auth/settings', { method: 'POST', body: payload });
       applyAuthStatus(json.auth, { notify: true });
     } catch (err) {
       showModalError(err.message || t('auth.settingsUpdateFailed'));
@@ -431,7 +337,7 @@ export function createAuthController({ elements, state, onAuthChanged, t = defau
     } else if (elements.authQrStatus) {
       applyQrStatusText(t('auth.qrGenerating'));
     }
-    renderBrowserSourcesState();
+    browserImport.refreshI18n();
   }
 
   elements.accountBtn?.addEventListener('click', () => openModal());
@@ -444,20 +350,15 @@ export function createAuthController({ elements, state, onAuthChanged, t = defau
     manualQrMode = true;
     renderModalState(state.auth);
     refreshQrCode();
-    scanBrowserSources();
+    browserImport.scan();
   });
-  elements.authBrowserRescanBtn?.addEventListener('click', scanBrowserSources);
 
   elements.authVerifyBtn?.addEventListener('click', async () => {
     const btn = elements.authVerifyBtn;
     btn.disabled = true;
     showModalError('');
     try {
-      const res = await fetch('/api/auth/verify', { method: 'POST' });
-      const json = await readJsonResponse(res, t);
-      if (!res.ok || !json.ok) {
-        throw new Error(json.error || `HTTP ${res.status}`);
-      }
+      const json = await api('/api/auth/verify', { method: 'POST' });
       applyAuthStatus(json.auth, { notify: true });
       if (json.expired) {
         showModalError(t('auth.verifyExpired'));
@@ -474,16 +375,12 @@ export function createAuthController({ elements, state, onAuthChanged, t = defau
     btn.disabled = true;
     showModalError('');
     try {
-      const res = await fetch('/api/auth/logout', { method: 'POST' });
-      const json = await readJsonResponse(res, t);
-      if (!res.ok || !json.ok) {
-        throw new Error(json.error || `HTTP ${res.status}`);
-      }
+      const json = await api('/api/auth/logout', { method: 'POST' });
       manualQrMode = false;
       applyAuthStatus(json.auth, { notify: true });
       if (!json.auth?.loggedIn) {
         refreshQrCode();
-        scanBrowserSources();
+        browserImport.scan();
       }
     } catch (err) {
       showModalError(err.message || t('auth.logoutFailed'));
@@ -498,15 +395,10 @@ export function createAuthController({ elements, state, onAuthChanged, t = defau
     btn.disabled = true;
     showModalError('');
     try {
-      const res = await fetch('/api/auth/cookie', {
+      const json = await api('/api/auth/cookie', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cookie: rawCookie, overrideEnabled: true, verify: true }),
+        body: { cookie: rawCookie, overrideEnabled: true, verify: true },
       });
-      const json = await readJsonResponse(res, t);
-      if (!res.ok || !json.ok) {
-        throw new Error(json.error || `HTTP ${res.status}`);
-      }
       if (elements.authCookieInput) elements.authCookieInput.value = '';
       manualQrMode = false;
       applyAuthStatus(json.auth, { notify: true });
