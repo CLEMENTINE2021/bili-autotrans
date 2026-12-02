@@ -4,14 +4,13 @@
  */
 export const STORAGE_KEYS = {
   prefs: 'biliAutoTrans.prefs',
-  loginPromptDismissed: 'biliAutoTrans.loginPromptDismissed',
+  modelsPromptShown: 'biliAutoTrans.modelsPromptShown',
   coverTranslate: 'biliAutoTrans.coverTranslate',
   feedTabs: 'biliAutoTrans.feedTabs',
 };
 
 const LEGACY_KEYS = {
   pipepipe_bili_danmaku_v1: STORAGE_KEYS.prefs,
-  'biliweb.loginPromptDismissed': STORAGE_KEYS.loginPromptDismissed,
 };
 
 export function migrateStorageKeys(storage = globalThis.localStorage) {

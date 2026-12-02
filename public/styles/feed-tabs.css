@@ -174,12 +174,6 @@
   color: var(--danger);
 }
 
-.model-intro {
-  font-size: 0.84rem;
-  line-height: 1.5;
-  color: var(--text-2);
-}
-
 .model-recommend {
   display: flex;
   flex-direction: column;
@@ -205,32 +199,7 @@
   max-width: 100%;
 }
 
-.model-categories {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.model-category {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.model-category-head {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.model-category-title {
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.model-list-items {
+.model-list {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border-subtle);

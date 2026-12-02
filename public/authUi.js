@@ -1,6 +1,5 @@
 import { createBrowserImportPanel } from './authBrowserImport.js';
 import { defaultTranslate } from './i18n.js';
-import { STORAGE_KEYS } from './storageKeys.js';
 
 /**
  * Controls the top-bar Bilibili account entry and PipePipe-inspired login / access-control modal
@@ -29,8 +28,6 @@ async function requestJson(url, { method = 'GET', body, t = defaultTranslate } =
   if (!res.ok || !json.ok) throw new Error(json.error || `HTTP ${res.status}`);
   return json;
 }
-
-const LOGIN_PROMPT_DISMISSED_KEY = STORAGE_KEYS.loginPromptDismissed;
 
 export function createAuthController({ elements, state, onAuthChanged, t = defaultTranslate }) {
   let pollTimer = null;
@@ -288,30 +285,8 @@ export function createAuthController({ elements, state, onAuthChanged, t = defau
     stopPolling();
     manualQrMode = false;
     if (elements.authModal) {
-      const wasOpen = isModalOpen();
       elements.authModal.classList.add('hidden');
-      if (wasOpen && !state.auth?.loggedIn) {
-        try {
-          localStorage.setItem(LOGIN_PROMPT_DISMISSED_KEY, '1');
-        } catch {
-          // storage unavailable
-        }
-      }
     }
-  }
-
-  /**
-   * Opens the login dialog once for first-time visitors who are not logged in.
-   * After the user closes it without logging in, it no longer opens by itself.
-   */
-  function maybePromptLogin() {
-    if (state.auth?.loggedIn || isModalOpen()) return;
-    try {
-      if (localStorage.getItem(LOGIN_PROMPT_DISMISSED_KEY) === '1') return;
-    } catch {
-      return;
-    }
-    openModal();
   }
 
   async function toggleCookieFunction(field) {
@@ -417,7 +392,6 @@ export function createAuthController({ elements, state, onAuthChanged, t = defau
     applyAuthStatus,
     openModal,
     closeModal,
-    maybePromptLogin,
     isModalOpen,
     refreshI18n,
   };

@@ -1326,8 +1326,6 @@ const modelsUi = createModelsController({
       .catch(() => {});
   },
 });
-modelsUi.refresh();
-
 elements.translatorModelStatus.addEventListener('click', () => {
   if (lastTranslatorStatus?.state === 'not_installed') modelsUi.openModal('translate');
 });
@@ -1654,8 +1652,7 @@ state.listMode = 'none';
 (async () => {
   await i18n.setLocale(state.siteLang);
   applyUiLanguage();
-  fetchStatus().then((ok) => {
-    if (ok) authUi.maybePromptLogin();
-  });
+  fetchStatus();
+  modelsUi.maybePromptInstall();
   routeFromUrl();
 })();

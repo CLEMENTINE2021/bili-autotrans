@@ -2,6 +2,8 @@
  * Model manager dialog: lists the local speech-to-text and translation models by category,
  * and installs, cancels or uninstalls them through /api/models.
  */
+import { STORAGE_KEYS } from './storageKeys.js';
+
 async function readJsonResponse(res) {
   const text = await res.text();
   try {
@@ -41,7 +43,12 @@ export function createModelsController({ elements, t, onModelInstalled, onModels
   }
 
   function allModels() {
-    return categories.flatMap((c) => c.models || []);
+    return categories.flatMap((c) => (c.models || []).map((m) => ({ ...m, category: m.category || c.id })));
+  }
+
+  /** The bundled GPU runtime has nothing to install or remove, so it is not listed. */
+  function visibleModels() {
+    return allModels().filter((m) => !(m.category === 'gpu' && !m.managed));
   }
 
   function anyDownloading() {
@@ -92,7 +99,7 @@ export function createModelsController({ elements, t, onModelInstalled, onModels
     name.textContent = model.name;
     const meta = document.createElement('div');
     meta.className = 'meta-text model-meta';
-    meta.textContent = statusText(model);
+    meta.textContent = `${t(`models.category.${model.category}`)} · ${statusText(model)}`;
     main.append(name, meta);
 
     const actions = document.createElement('div');
@@ -158,12 +165,18 @@ export function createModelsController({ elements, t, onModelInstalled, onModels
       box.append(text);
       return;
     }
-    text.textContent = queued > 0 || anyDownloading() ? t('models.installingAll', { count: queued }) : t('models.recommend');
-    box.append(text);
     if (queued === 0 && !anyDownloading()) {
-      const size = formatBytes(pending.reduce((sum, m) => sum + (Number(m.sizeBytes) || 0), 0));
-      box.append(makeButton(t('models.installAll', { count: pending.length, size }), 'btn btn-primary', installAll));
+      text.textContent = t('models.recommend');
+      box.append(text);
+      // One missing model already has its own Install button.
+      if (pending.length >= 2) {
+        const size = formatBytes(pending.reduce((sum, m) => sum + (Number(m.sizeBytes) || 0), 0));
+        box.append(makeButton(t('models.installAll', { count: pending.length, size }), 'btn btn-primary', installAll));
+      }
+      return;
     }
+    text.textContent = t('models.installingAll', { count: queued });
+    box.append(text);
   }
 
   /** Installs every missing model, one after another (the GPU step reloads the translation model). */
@@ -191,26 +204,7 @@ export function createModelsController({ elements, t, onModelInstalled, onModels
     renderHeaderButton();
     renderRecommend();
     if (!elements.modelList) return;
-    const sections = categories.map((category) => {
-      const section = document.createElement('section');
-      section.className = 'model-category';
-      section.dataset.category = category.id;
-      const head = document.createElement('div');
-      head.className = 'model-category-head';
-      const title = document.createElement('div');
-      title.className = 'model-category-title';
-      title.textContent = t(`models.category.${category.id}`);
-      const desc = document.createElement('div');
-      desc.className = 'meta-text';
-      desc.textContent = t(`models.categoryDesc.${category.id}`);
-      head.append(title, desc);
-      const list = document.createElement('div');
-      list.className = 'model-list-items';
-      for (const model of category.models || []) list.appendChild(renderModel(model));
-      section.append(head, list);
-      return section;
-    });
-    elements.modelList.replaceChildren(...sections);
+    elements.modelList.replaceChildren(...visibleModels().map(renderModel));
   }
 
   function applyPayload(json) {
@@ -279,15 +273,28 @@ export function createModelsController({ elements, t, onModelInstalled, onModels
     }
   }
 
-  function openModal(category = '') {
+  function openModal() {
     if (!elements.modelModal) return;
     showError('');
     elements.modelModal.classList.remove('hidden');
     render();
-    refresh().then(() => {
-      if (!category) return;
-      elements.modelList?.querySelector(`[data-category="${category}"]`)?.scrollIntoView({ block: 'nearest' });
-    });
+    refresh();
+  }
+
+  /**
+   * First visit on the computer running the app: open the manager once if models are missing.
+   * Closing it without installing does not bring it back; the header button still opens it.
+   */
+  async function maybePromptInstall() {
+    await refresh();
+    if (readOnly || isModalOpen() || pendingModels().length === 0) return;
+    try {
+      if (localStorage.getItem(STORAGE_KEYS.modelsPromptShown) === '1') return;
+      localStorage.setItem(STORAGE_KEYS.modelsPromptShown, '1');
+    } catch {
+      return;
+    }
+    openModal();
   }
 
   function closeModal() {
@@ -302,6 +309,7 @@ export function createModelsController({ elements, t, onModelInstalled, onModels
 
   return {
     openModal,
+    maybePromptInstall,
     closeModal,
     isModalOpen,
     refresh,
