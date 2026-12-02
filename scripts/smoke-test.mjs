@@ -66,7 +66,11 @@ const child = spawn(nodeBin, [path.join(appDir, 'src', 'launcher.js')], {
 child.stdout.on('data', (d) => (output += d));
 child.stderr.on('data', (d) => (output += d));
 let exited = false;
-child.on('exit', () => (exited = true));
+let exitInfo = '';
+child.on('exit', (code, signal) => {
+  exited = true;
+  exitInfo = `code=${code}, signal=${signal}`;
+});
 
 async function getJson(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
@@ -129,7 +133,7 @@ if (status) {
   if (fs.existsSync(path.join(dataDir, 'translation-cache.sqlite'))) ok('persistent translation cache created');
   else fail('translation-cache.sqlite was not created in the data directory');
 } else {
-  fail(`server did not become ready (exited=${exited})`);
+  fail(`server did not become ready (exited=${exited}${exitInfo ? `, ${exitInfo}` : ''})`);
 }
 
 child.kill();
