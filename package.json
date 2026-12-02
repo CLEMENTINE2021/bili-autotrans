@@ -24,5 +24,8 @@
     "node-llama-cpp": "^3.22.4",
     "onnxruntime-web": "^1.31.1",
     "sherpa-onnx-node": "^2.0.3"
+  },
+  "overrides": {
+    "tar": "^8.0.5"
   }
 }
