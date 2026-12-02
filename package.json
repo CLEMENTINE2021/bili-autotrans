@@ -1,6 +1,6 @@
 {
   "name": "bili-autotrans",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Bilibili web player with on-device AI translation for titles, danmaku, comments and subtitles",
   "main": "src/server.js",
   "type": "module",
