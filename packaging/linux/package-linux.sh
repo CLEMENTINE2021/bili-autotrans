@@ -37,6 +37,7 @@ trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/DEBIAN" "$STAGE/opt" "$STAGE/usr/bin" "$STAGE/usr/share/applications"
 cp -a "$SRC" "$STAGE/opt/bili-autotrans"
 ln -s /opt/bili-autotrans/run.sh "$STAGE/usr/bin/bili-autotrans"
+ln -s /opt/bili-autotrans/run-server.sh "$STAGE/usr/bin/bili-autotrans-server"
 
 # Terminal=true keeps a window open; closing it stops the local server.
 cat > "$STAGE/usr/share/applications/bili-autotrans.desktop" <<'EOF'
@@ -48,6 +49,18 @@ Exec=bili-autotrans
 Terminal=true
 Categories=AudioVideo;Video;Player;
 EOF
+
+cat > "$STAGE/usr/share/applications/bili-autotrans-server.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Bili AutoTrans (Server Mode)
+Comment=Bili AutoTrans LAN / network sharing server
+Exec=bili-autotrans-server
+Terminal=true
+Categories=AudioVideo;Video;Player;
+EOF
+
+cp "$STAGE/usr/share/applications/bili-autotrans-server.desktop" "$STAGE/opt/bili-autotrans/BiliAutoTrans-Server.desktop"
 
 SIZE_KB="$(du -sk "$STAGE/opt" | cut -f1)"
 cat > "$STAGE/DEBIAN/control" <<EOF

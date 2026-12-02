@@ -57,12 +57,34 @@ cat > "$APP/Contents/Resources/BiliAutoTrans.command" <<'EOF'
 DIR="$(cd "$(dirname "$0")" && pwd)/app"
 exec "$DIR/runtime/node" "$DIR/src/launcher.js"
 EOF
+cat > "$APP/Contents/Resources/BiliAutoTrans-Server.command" <<'EOF'
+#!/bin/sh
+DIR="$(cd "$(dirname "$0")" && pwd)/app"
+exec "$DIR/runtime/node" "$DIR/src/launcher.js" --server
+EOF
 cat > "$APP/Contents/MacOS/launcher" <<'EOF'
 #!/bin/sh
 RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
 exec open -a Terminal "$RES/BiliAutoTrans.command"
 EOF
-chmod +x "$APP/Contents/MacOS/launcher" "$APP/Contents/Resources/BiliAutoTrans.command"
+chmod +x "$APP/Contents/MacOS/launcher" "$APP/Contents/Resources/BiliAutoTrans.command" "$APP/Contents/Resources/BiliAutoTrans-Server.command"
+
+cat > "$STAGE/dmg/BiliAutoTrans-Server.command" <<'EOF'
+#!/bin/sh
+HERE="$(cd "$(dirname "$0")" && pwd)"
+for CAND in \
+  "$HERE/BiliAutoTrans.app/Contents/Resources/app" \
+  "$HERE/Contents/Resources/app" \
+  "/Applications/BiliAutoTrans.app/Contents/Resources/app" \
+  "$HOME/Applications/BiliAutoTrans.app/Contents/Resources/app"; do
+  if [ -x "$CAND/run-server.sh" ]; then
+    exec "$CAND/run-server.sh" "$@"
+  fi
+done
+echo "Could not locate BiliAutoTrans.app" >&2
+exit 1
+EOF
+chmod +x "$STAGE/dmg/BiliAutoTrans-Server.command"
 
 ln -s /Applications "$STAGE/dmg/Applications"
 

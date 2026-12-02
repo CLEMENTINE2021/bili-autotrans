@@ -23,6 +23,7 @@ export const NAV_INFO_URL = 'https://api.bilibili.com/x/web-interface/nav';
 // Mirrors PipePipe's LoginSessions.EXPIRY_THRESHOLD
 export const EXPIRY_THRESHOLD = 2;
 export const DEFAULT_AUTH_CACHE_FILE = path.join(DATA_DIR, 'bilibili-auth.json');
+export const DEFAULT_AUTH_SESSIONS_DIR = path.join(DATA_DIR, 'auth-sessions');
 
 const CROSS_DOMAIN_COOKIE_KEYS = [
   'DedeUserID',
@@ -510,5 +511,54 @@ export function createAuthManager({
     updateSettings,
     verifySession,
     logout,
+  };
+}
+
+const VALID_AUTH_SID_RE = /^[a-f0-9]{24,64}$/;
+
+export function isValidAuthSessionId(sid) {
+  return VALID_AUTH_SID_RE.test(String(sid || ''));
+}
+
+/**
+ * Maintains isolated per-browser Bilibili auth managers keyed by random HttpOnly session ID.
+ * Each session persists only its own `<sid>.json` file (created lazily upon login/settings change).
+ */
+export function createAuthSessionStore({
+  sessionsDir = null,
+  maxSessions = 500,
+  envCookieFn = () => process.env.BILIBILI_COOKIE || '',
+  fetcher = fetch,
+} = {}) {
+  const entries = new Map();
+
+  async function getManager(sid) {
+    if (!isValidAuthSessionId(sid)) {
+      throw new Error('Invalid auth session id');
+    }
+    const existing = entries.get(sid);
+    if (existing) {
+      entries.delete(sid);
+      entries.set(sid, existing);
+      await existing.ready;
+      return existing.manager;
+    }
+
+    if (entries.size >= maxSessions) {
+      const oldestKey = entries.keys().next().value;
+      if (oldestKey !== undefined) entries.delete(oldestKey);
+    }
+
+    const persistPath = sessionsDir ? path.join(sessionsDir, `${sid}.json`) : null;
+    const manager = createAuthManager({ persistPath, envCookieFn, fetcher });
+    const entry = { manager, ready: manager.load() };
+    entries.set(sid, entry);
+    await entry.ready;
+    return manager;
+  }
+
+  return {
+    getManager,
+    size: () => entries.size,
   };
 }

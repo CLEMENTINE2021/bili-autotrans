@@ -34,6 +34,8 @@ for (const [label, p] of [
   ['Node runtime', nodeBin],
   ['ffmpeg', ffmpegBin],
   ['launcher', path.join(appDir, 'src', 'launcher.js')],
+  ['server launcher script', path.join(appDir, isWin ? 'BiliAutoTrans-Server.cmd' : 'run-server.sh')],
+  ['OCR worker thread', path.join(appDir, 'src', 'bilibili', 'ocrWorker.js')],
   ['front end', path.join(appDir, 'public', 'index.html')],
   ['dash.js', path.join(appDir, 'node_modules', 'dashjs', 'dist', 'modern', 'umd', 'dash.all.min.js')],
   ['ONNX Runtime Web (wasm)', path.join(appDir, 'node_modules', 'onnxruntime-web', 'dist', 'ort-wasm-simd-threaded.wasm')],
@@ -89,7 +91,7 @@ if (status) {
   ok('launcher serves /api/status');
   if (status.translator && status.asr) ok('translator and ASR services report status');
   else fail('status is missing translator/asr sections');
-  for (const p of ['/', '/vendor/dash.all.min.js', '/vendor/ort/ort.wasm.bundle.min.mjs', '/vendor/ort/ort-wasm-simd-threaded.wasm']) {
+  for (const p of ['/', '/vendor/dash.all.min.js']) {
     try {
       const res = await fetch(`http://127.0.0.1:${PORT}${p}`, { signal: AbortSignal.timeout(5000) });
       if (res.status === 200) ok(`GET ${p} -> 200`);
@@ -97,6 +99,19 @@ if (status) {
     } catch (err) {
       fail(`GET ${p} failed: ${err.message}`);
     }
+  }
+  try {
+    const ocrRes = await fetch(`http://127.0.0.1:${PORT}/api/ocr/recognize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: 'https://i0.hdslb.com/bfs/archive/smoke.jpg' }),
+      signal: AbortSignal.timeout(5000),
+    });
+    const ocrBody = await ocrRes.json().catch(() => null);
+    if (ocrRes.status === 409 && ocrBody?.code === 'MODEL_NOT_INSTALLED') ok('POST /api/ocr/recognize -> 409 MODEL_NOT_INSTALLED');
+    else fail(`POST /api/ocr/recognize unexpected: ${ocrRes.status}`);
+  } catch (err) {
+    fail(`POST /api/ocr/recognize failed: ${err.message}`);
   }
   // Compare resolved real paths: e.g. macOS /tmp is a symlink to /private/tmp.
   const reported = output.match(/^ffmpeg: (.+)$/m)?.[1]?.trim();

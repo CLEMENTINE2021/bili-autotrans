@@ -9,7 +9,9 @@
 //   FFMPEG_BIN            use this ffmpeg instead of the bundled one
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defaultDataDir, migrateLegacyDataDir } from './legacyData.js';
@@ -17,21 +19,78 @@ import { defaultDataDir, migrateLegacyDataDir } from './legacyData.js';
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MAX_PORT_TRIES = 20;
 
+export function resolveLauncherHost(argv = process.argv.slice(2), env = process.env) {
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = String(argv[i] || '');
+    if (arg.startsWith('--host=')) return arg.slice('--host='.length).trim() || '127.0.0.1';
+    if (arg === '--host' && argv[i + 1]) return String(argv[i + 1]).trim() || '127.0.0.1';
+  }
+  if (argv.some((a) => a === '--server' || a === '--lan' || a === '--share')) {
+    return '0.0.0.0';
+  }
+  return env.HOST || '127.0.0.1';
+}
+
+export function isWildcardHost(host) {
+  const h = String(host || '').trim().toLowerCase();
+  return h === '0.0.0.0' || h === '::' || h === '[::]';
+}
+
+export function getLanUrls(port, interfaces = os.networkInterfaces()) {
+  const urls = [];
+  for (const list of Object.values(interfaces || {})) {
+    for (const info of list || []) {
+      if (!info || info.internal) continue;
+      if (info.family === 'IPv4' || info.family === 4) {
+        urls.push(`http://${info.address}:${port}`);
+      }
+    }
+  }
+  return urls;
+}
+
 function findBundledFfmpeg() {
   const exe = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
   const candidate = path.join(APP_ROOT, 'ffmpeg', exe);
   return fs.existsSync(candidate) ? candidate : '';
 }
 
-async function isOurServer(host, port) {
-  try {
-    const res = await fetch(`http://${host}:${port}/api/status`, { signal: AbortSignal.timeout(1500) });
-    if (!res.ok) return false;
-    const body = await res.json();
-    return body?.ok === true && 'translator' in body && 'asr' in body;
-  } catch {
-    return false;
-  }
+function isOurServer(connectHost, port, { headerHost = '' } = {}) {
+  return new Promise((resolve) => {
+    const req = http.request(
+      {
+        host: connectHost,
+        port,
+        path: '/api/status',
+        method: 'GET',
+        headers: headerHost ? { Host: headerHost } : undefined,
+        timeout: 1500,
+      },
+      (res) => {
+        if (res.statusCode !== 200) {
+          res.resume();
+          resolve(false);
+          return;
+        }
+        const chunks = [];
+        res.on('data', (chunk) => chunks.push(chunk));
+        res.on('end', () => {
+          try {
+            const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+            resolve(body?.ok === true && 'translator' in body && 'asr' in body);
+          } catch {
+            resolve(false);
+          }
+        });
+      }
+    );
+    req.on('timeout', () => {
+      req.destroy();
+      resolve(false);
+    });
+    req.on('error', () => resolve(false));
+    req.end();
+  });
 }
 
 function isPortFree(host, port) {
@@ -65,6 +124,24 @@ function openBrowser(url) {
   }
 }
 
+function printAccessUrls(bindHost, port) {
+  const localHost = isWildcardHost(bindHost) ? '127.0.0.1' : bindHost;
+  const localUrl = `http://${localHost}:${port}`;
+  if (isWildcardHost(bindHost)) {
+    console.log(`Bili AutoTrans (Server / Network Share) running at ${localUrl} (bound ${bindHost}:${port})`);
+    const lanUrls = getLanUrls(port);
+    for (const lanUrl of lanUrls) {
+      console.log(`  LAN: ${lanUrl}`);
+    }
+    if (lanUrls.length === 0) {
+      console.log('  LAN: check your local network adapter IP');
+    }
+  } else {
+    console.log(`Bili AutoTrans running at ${localUrl}`);
+  }
+  return localUrl;
+}
+
 async function main() {
   if (!process.env.BILI_AUTOTRANS_DATA_DIR) {
     migrateLegacyDataDir();
@@ -77,13 +154,18 @@ async function main() {
     if (bundled) process.env.FFMPEG_BIN = bundled;
   }
 
-  const host = process.env.HOST || '127.0.0.1';
+  const host = resolveLauncherHost();
+  const probeHost = isWildcardHost(host) ? '127.0.0.1' : host;
+  const headerHost = isWildcardHost(host) ? 'lan-probe.invalid' : '';
   const firstPort = Number.parseInt(process.env.PORT || '3100', 10) || 3100;
   let port = 0;
   for (let p = firstPort; p < firstPort + MAX_PORT_TRIES; p += 1) {
-    if (await isOurServer(host, p)) {
-      const url = `http://${host}:${p}`;
+    if (await isOurServer(probeHost, p, { headerHost })) {
+      const url = `http://${probeHost}:${p}`;
       console.log(`Bili AutoTrans is already running at ${url}`);
+      if (isWildcardHost(host)) {
+        for (const lanUrl of getLanUrls(p)) console.log(`  LAN: ${lanUrl}`);
+      }
       openBrowser(url);
       return;
     }
@@ -104,12 +186,11 @@ async function main() {
     host,
     port,
     onListening: ({ host: h, port: p }) => {
-      const url = `http://${h}:${p}`;
-      console.log(`Bili AutoTrans running at ${url}`);
+      const localUrl = printAccessUrls(h, p);
       console.log(`Data directory: ${process.env.BILI_AUTOTRANS_DATA_DIR}`);
       console.log(`ffmpeg: ${process.env.FFMPEG_BIN || 'ffmpeg from PATH (none bundled)'}`);
       console.log('Close this window or press Ctrl+C to quit.');
-      openBrowser(url);
+      openBrowser(localUrl);
     },
     onError: (err) => {
       console.error(`Failed to start server: ${err?.message || err}`);
@@ -118,7 +199,9 @@ async function main() {
   });
 }
 
-main().catch((err) => {
-  console.error(err?.stack || err);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error(err?.stack || err);
+    process.exit(1);
+  });
+}

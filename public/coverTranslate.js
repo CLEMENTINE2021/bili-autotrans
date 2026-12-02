@@ -7,7 +7,7 @@
  *        'all'    every cover is translated as it scrolls into view; the translation is shown all the time and
  *                 hidden while the pointer is on the cover, so the original lettering can be seen
  *
- * Reading the text is done by the OCR worker (coverOcr.js), translating it by the local translation model.
+ * Reading the text and translating it both run on the backend; the page only draws the overlay blocks.
  * Neither runs unless the matching model is installed; the first time one is missing, `onMissingModel` is
  * called once so the page can point the user at the model manager.
  */

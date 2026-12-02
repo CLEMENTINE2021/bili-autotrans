@@ -40,6 +40,8 @@ Type: files; Name: "{app}\PipePipeBiliWeb.cmd"
 ; The launcher runs in a console window; closing it stops the local server.
 [Icons]
 Name: "{autoprograms}\Bili AutoTrans"; Filename: "{app}\BiliAutoTrans.cmd"; WorkingDir: "{app}"
+Name: "{autoprograms}\Bili AutoTrans (Server Mode)"; Filename: "{app}\BiliAutoTrans-Server.cmd"; WorkingDir: "{app}"
+Name: "{app}\Bili AutoTrans (Server Mode)"; Filename: "{app}\BiliAutoTrans-Server.cmd"; WorkingDir: "{app}"
 Name: "{autodesktop}\Bili AutoTrans"; Filename: "{app}\BiliAutoTrans.cmd"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]

@@ -11,11 +11,17 @@ import {
   DEFAULT_ASR_TRANSCRIPT_CACHE_DIR,
   defaultAsrService,
 } from './bilibili/asr.js';
-import { createAuthManager, DEFAULT_AUTH_CACHE_FILE, fetchBiliNavProfile } from './bilibili/auth.js';
+import {
+  createAuthManager,
+  createAuthSessionStore,
+  DEFAULT_AUTH_SESSIONS_DIR,
+  fetchBiliNavProfile,
+  isValidAuthSessionId,
+} from './bilibili/auth.js';
 import { listBrowserCookieSources, readBilibiliCookieCandidates } from './bilibili/browserCookies.js';
 import { createGpuComponent } from './bilibili/gpu.js';
 import { createModelManager, isModelNotInstalledError } from './bilibili/models.js';
-import { createOcrComponent } from './bilibili/ocr.js';
+import { createOcrComponent, fetchCoverBytes } from './bilibili/ocr.js';
 import {
   getDefaultCookies,
   getUserAgentHeaders,
@@ -46,11 +52,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const DASHJS_FILE = path.join(ROOT_DIR, 'node_modules/dashjs/dist/modern/umd/dash.all.min.js');
-const ORT_DIR = path.join(ROOT_DIR, 'node_modules/onnxruntime-web/dist');
-// The only ONNX Runtime Web files the page loads (single-threaded WASM backend).
-const ORT_FILES = new Set(['ort.wasm.bundle.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']);
-const COVER_HOST_PATTERN = /^[a-z0-9-]+\.hdslb\.com$/i;
-const MAX_COVER_BYTES = 3 * 1024 * 1024;
 
 const DEFAULT_HOST = process.env.HOST || '127.0.0.1';
 const DEFAULT_PORT = Number.parseInt(process.env.PORT || '3100', 10);
@@ -115,8 +116,11 @@ class SessionStore {
     }
   }
 
-  clearSubtitlesCaches() {
+  clearSubtitlesCaches(authSid = '') {
     for (const entry of this.map.values()) {
+      if (authSid && entry?.data?.authSid && entry.data.authSid !== authSid) {
+        continue;
+      }
       if (entry?.data?.subtitlesCache instanceof Map) {
         entry.data.subtitlesCache.clear();
       }
@@ -223,6 +227,29 @@ function isSameOriginJsonRequest(req) {
 }
 
 const LOOPBACK_NAMES = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+const AUTH_SESSION_COOKIE = 'biliweb_sid';
+const AUTH_COOKIE_MAX_AGE_SEC = 30 * 24 * 60 * 60;
+
+function parseCookieValue(cookieHeader, name) {
+  if (!cookieHeader) return '';
+  for (const part of String(cookieHeader).split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    if (part.slice(0, idx).trim() === name) {
+      return part.slice(idx + 1).trim();
+    }
+  }
+  return '';
+}
+
+function isLoopbackRemote(req) {
+  const raw = String(req.socket?.remoteAddress || '').toLowerCase();
+  return raw === '127.0.0.1' || raw === '::1' || raw === '::ffff:127.0.0.1';
+}
+
+function isSecureRequest(req) {
+  return Boolean(req.socket?.encrypted) || String(req.headers['x-forwarded-proto'] || '').toLowerCase() === 'https';
+}
 
 /**
  * Blocks DNS-rebinding: when the server listens on loopback only, a request must also be addressed to a
@@ -389,42 +416,14 @@ async function serveStaticFile(res, filePath, { maxAgeSeconds = 0 } = {}) {
   }
 }
 
-/**
- * Same-origin copy of a Bilibili cover so the page can read its pixels (the CDN sends no CORS headers).
- * Only https://*.hdslb.com images are fetched, at a reduced size, and never more than MAX_COVER_BYTES.
- */
 async function handleCoverProxy(res, rawUrl) {
-  let target;
   try {
-    target = new URL(rawUrl);
-  } catch {
-    sendText(res, 400, 'Invalid cover URL');
-    return;
+    const { type, body } = await fetchCoverBytes(rawUrl);
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400' });
+    res.end(body);
+  } catch (err) {
+    sendText(res, err?.statusCode || 502, err?.message || 'Cover not available');
   }
-  if (target.protocol !== 'https:' || !COVER_HOST_PATTERN.test(target.hostname) || target.username || target.password) {
-    sendText(res, 400, 'Only Bilibili cover images can be fetched');
-    return;
-  }
-  // The CDN resizes on request ("<file>@640w_360h_1c.jpg"); keep a user-supplied size, otherwise ask for 640 px.
-  // The same 16:9 crop the cards display, so boxes found in it line up with the visible image.
-  if (!target.pathname.includes('@')) target.pathname = `${target.pathname}@640w_360h_1c.jpg`;
-  const upstream = await fetch(target, {
-    headers: { Referer: 'https://www.bilibili.com/', 'User-Agent': 'Mozilla/5.0' },
-    redirect: 'error',
-    signal: AbortSignal.timeout(15000),
-  });
-  const type = upstream.headers.get('content-type') || '';
-  if (!upstream.ok || !type.startsWith('image/')) {
-    sendText(res, 502, 'Cover not available');
-    return;
-  }
-  const body = Buffer.from(await upstream.arrayBuffer());
-  if (body.length > MAX_COVER_BYTES) {
-    sendText(res, 502, 'Cover too large');
-    return;
-  }
-  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400' });
-  res.end(body);
 }
 
 export function createAppServer({
@@ -439,15 +438,45 @@ export function createAppServer({
   searchVideosFn = searchVideos,
   authManager = null,
   authPersistPath = null,
+  authSessionsDir = null,
   authFetcher = fetch,
   listBrowserSourcesFn = listBrowserCookieSources,
   readBrowserCookiesFn = readBilibiliCookieCandidates,
   verifyCookieFn = null,
 } = {}) {
-  const auth = authManager || createAuthManager({ persistPath: authPersistPath, fetcher: authFetcher });
-  const authReady = auth.load();
+  const singleAuth =
+    authManager || (authPersistPath && !authSessionsDir ? createAuthManager({ persistPath: authPersistPath, fetcher: authFetcher }) : null);
+  const authStore = singleAuth ? null : createAuthSessionStore({ sessionsDir: authSessionsDir, fetcher: authFetcher });
+  const singleAuthReady = singleAuth && typeof singleAuth.load === 'function' ? singleAuth.load() : Promise.resolve();
   const models = createModelManager({ asrService, translator, gpuComponent, ocrComponent });
   const verifyBrowserCookie = verifyCookieFn || ((cookie) => fetchBiliNavProfile(cookie, { fetcher: authFetcher }));
+
+  function resolveSessionCookieId(req, res, pathname) {
+    if (singleAuth) return 'single';
+    const shouldManageCookie =
+      pathname === '/' || pathname === '/index.html' || pathname.startsWith('/api/');
+    let sid = parseCookieValue(req.headers.cookie, AUTH_SESSION_COOKIE);
+    if (!isValidAuthSessionId(sid)) {
+      if (!shouldManageCookie) return '';
+      sid = crypto.randomBytes(16).toString('hex');
+      const securePart = isSecureRequest(req) ? '; Secure' : '';
+      res.setHeader(
+        'Set-Cookie',
+        `${AUTH_SESSION_COOKIE}=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${AUTH_COOKIE_MAX_AGE_SEC}${securePart}`
+      );
+    }
+    return sid;
+  }
+
+  async function resolveAuthContext(req, res, pathname) {
+    const sid = resolveSessionCookieId(req, res, pathname);
+    if (singleAuth) {
+      await singleAuthReady;
+      return { sid, auth: singleAuth };
+    }
+    const auth = await authStore.getManager(sid);
+    return { sid, auth };
+  }
 
   /**
    * Asks Bilibili which account each candidate cookie belongs to.
@@ -478,7 +507,6 @@ export function createAppServer({
 
   const server = http.createServer(async (req, res) => {
     try {
-      await authReady;
       if (!isAllowedHostHeader(req, host)) {
         sendJson(res, 421, { ok: false, error: 'Misdirected request' });
         return;
@@ -486,6 +514,16 @@ export function createAppServer({
       const origin = resolveRequestOrigin(req, host, port);
       const reqUrl = new URL(req.url || '/', origin);
       const pathname = reqUrl.pathname;
+      const shouldResolveAuth =
+        pathname === '/' ||
+        pathname === '/index.html' ||
+        pathname === '/api/status' ||
+        pathname === '/api/subtitles' ||
+        pathname === '/api/extract' ||
+        pathname.startsWith('/api/auth/');
+      const reqAuth = shouldResolveAuth ? await resolveAuthContext(req, res, pathname) : null;
+      const auth = reqAuth?.auth || null;
+      const authSid = reqAuth?.sid || '';
 
       if (req.method === 'GET' && pathname === '/api/status') {
         if (auth.getActiveCookie() && !auth.getPublicStatus().user) {
@@ -544,7 +582,7 @@ export function createAppServer({
         const key = reqUrl.searchParams.get('key') || reqUrl.searchParams.get('qrcode_key') || '';
         const result = await auth.completeQrLogin(key);
         if (result.status === 'confirmed') {
-          sessions.clearSubtitlesCaches();
+          sessions.clearSubtitlesCaches(authSid);
         }
         sendJson(res, 200, { ok: true, ...result });
         return;
@@ -556,12 +594,16 @@ export function createAppServer({
           overrideEnabled: body.overrideEnabled !== false,
           verify: body.verify !== false,
         });
-        sessions.clearSubtitlesCaches();
+        sessions.clearSubtitlesCaches(authSid);
         sendJson(res, 200, { ok: true, auth: status });
         return;
       }
 
       if (req.method === 'GET' && pathname === '/api/auth/browser-sources') {
+        if (!isLoopbackRemote(req)) {
+          sendJson(res, 200, { ok: true, sources: [], localOnly: true });
+          return;
+        }
         const sources = await listBrowserSourcesFn();
         const described = await Promise.all(sources.map(describeBrowserSource));
         sendJson(res, 200, {
@@ -580,6 +622,10 @@ export function createAppServer({
       }
 
       if (req.method === 'POST' && pathname === '/api/auth/browser-import') {
+        if (!isLoopbackRemote(req)) {
+          sendJson(res, 403, { ok: false, error: '仅限本机访问导入本地浏览器 Cookie，远程访问请使用扫码或手动粘贴登录' });
+          return;
+        }
         if (!isSameOriginJsonRequest(req)) {
           sendJson(res, 403, { ok: false, error: '拒绝跨站请求' });
           return;
@@ -605,7 +651,7 @@ export function createAppServer({
         if (!status) {
           throw new Error(`${source.label} 里的 B 站登录已失效（${lastError?.message || '校验失败'}），请在浏览器重新登录或改用扫码`);
         }
-        sessions.clearSubtitlesCaches();
+        sessions.clearSubtitlesCaches(authSid);
         sendJson(res, 200, { ok: true, auth: status, sourceLabel: source.label });
         return;
       }
@@ -617,7 +663,7 @@ export function createAppServer({
           aiSubtitle: body.aiSubtitle,
           overrideEnabled: body.overrideEnabled,
         });
-        sessions.clearSubtitlesCaches();
+        sessions.clearSubtitlesCaches(authSid);
         sendJson(res, 200, { ok: true, auth: status });
         return;
       }
@@ -625,7 +671,7 @@ export function createAppServer({
       if (req.method === 'POST' && pathname === '/api/auth/verify') {
         const result = await auth.verifySession({ force: true });
         if (result.expired) {
-          sessions.clearSubtitlesCaches();
+          sessions.clearSubtitlesCaches(authSid);
         }
         sendJson(res, 200, { ok: true, ...result });
         return;
@@ -633,7 +679,7 @@ export function createAppServer({
 
       if (req.method === 'POST' && pathname === '/api/auth/logout') {
         const status = await auth.logout();
-        sessions.clearSubtitlesCaches();
+        sessions.clearSubtitlesCaches(authSid);
         sendJson(res, 200, { ok: true, auth: status });
         return;
       }
@@ -941,6 +987,7 @@ export function createAppServer({
         const effectiveCookie = explicitCookie || auth.getEffectiveCookie('high_res');
         const data = await extractVideoFn(inputUrl, { page, cookie: effectiveCookie, lang });
         data.explicitCookie = explicitCookie;
+        data.authSid = authSid;
         const sessionId = sessions.create(data);
         sendJson(res, 200, { ok: true, data: sanitizeVideoForClient(data, sessionId) });
         return;
@@ -1004,24 +1051,16 @@ export function createAppServer({
         return;
       }
 
-      if (req.method === 'GET' && pathname.startsWith('/vendor/ort/')) {
-        const name = pathname.slice('/vendor/ort/'.length);
-        if (!ORT_FILES.has(name)) {
-          sendText(res, 404, 'Not found');
-          return;
-        }
-        await serveStaticFile(res, path.join(ORT_DIR, name), { maxAgeSeconds: 86400 });
-        return;
-      }
-
-      if (req.method === 'GET' && pathname.startsWith('/api/ocr/files/')) {
+      if (req.method === 'POST' && pathname === '/api/ocr/recognize') {
         if (!ocrComponent) {
-          sendText(res, 404, 'Not found');
+          sendJson(res, 404, { ok: false, error: 'OCR not available' });
           return;
         }
-        // Throws ModelNotInstalledError (answered with 409) until the model has been downloaded.
-        const file = ocrComponent.fileFor(pathname.slice('/api/ocr/files/'.length));
-        await serveStaticFile(res, file, { maxAgeSeconds: 3600 });
+        const body = await readJsonBody(req);
+        const result = await ocrComponent.recognizeCover(String(body.url || ''), {
+          priority: Boolean(body.priority),
+        });
+        sendJson(res, 200, { ok: true, ...result });
         return;
       }
 
@@ -1092,11 +1131,12 @@ export function startServer({ host = DEFAULT_HOST, port = DEFAULT_PORT, onListen
     asrService: persistentAsrService,
     gpuComponent,
     ocrComponent,
-    authPersistPath: DEFAULT_AUTH_CACHE_FILE,
+    authSessionsDir: DEFAULT_AUTH_SESSIONS_DIR,
   });
   const shutdown = () => {
     persistentAsrService.shutdown?.().catch(() => {});
     persistentTranslator.shutdown?.().catch(() => {});
+    ocrComponent.shutdown?.().catch(() => {});
     server.close(() => process.exit(0));
   };
   process.once('SIGINT', shutdown);

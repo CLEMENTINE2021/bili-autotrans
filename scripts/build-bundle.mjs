@@ -100,8 +100,8 @@ if (fs.existsSync(path.join(dashDir, dashKeep))) {
   console.log('  kept dashjs/' + dashKeep.replace(/\\/g, '/'));
 }
 
-step('Trimming ONNX Runtime Web to the files the page loads');
-// src/server.js serves only these three from node_modules/onnxruntime-web/dist (the single-threaded WASM backend);
+step('Trimming ONNX Runtime Web to the server WASM files');
+// src/bilibili/ocr.js loads only these three from node_modules/onnxruntime-web/dist (the single-threaded WASM backend);
 // the package also carries WebGPU / WebGL / threaded builds and source maps, well over 100 MB.
 const ortDir = path.join(appDir, 'node_modules', 'onnxruntime-web');
 const ortKeep = ['ort.wasm.bundle.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm'];
@@ -155,7 +155,11 @@ step('Writing launcher scripts');
 if (isWin) {
   fs.writeFileSync(
     path.join(appDir, `${APP_NAME}.cmd`),
-    `@echo off\r\ntitle ${APP_NAME}\r\n"%~dp0runtime\\node.exe" "%~dp0src\\launcher.js"\r\nif errorlevel 1 pause\r\n`
+    `@echo off\r\ntitle ${APP_NAME}\r\n"%~dp0runtime\\node.exe" "%~dp0src\\launcher.js" %*\r\nif errorlevel 1 pause\r\n`
+  );
+  fs.writeFileSync(
+    path.join(appDir, `${APP_NAME}-Server.cmd`),
+    `@echo off\r\ntitle ${APP_NAME} (Server Mode)\r\n"%~dp0runtime\\node.exe" "%~dp0src\\launcher.js" --server %*\r\nif errorlevel 1 pause\r\n`
   );
 } else {
   const sh = path.join(appDir, 'run.sh');
@@ -165,6 +169,13 @@ if (isWin) {
     `#!/bin/sh\nSELF="$(readlink -f "$0" 2>/dev/null || echo "$0")"\nDIR="$(cd "$(dirname "$SELF")" && pwd)"\nexec "$DIR/runtime/node" "$DIR/src/launcher.js" "$@"\n`
   );
   fs.chmodSync(sh, 0o755);
+
+  const shServer = path.join(appDir, 'run-server.sh');
+  fs.writeFileSync(
+    shServer,
+    `#!/bin/sh\nSELF="$(readlink -f "$0" 2>/dev/null || echo "$0")"\nDIR="$(cd "$(dirname "$SELF")" && pwd)"\nexec "$DIR/runtime/node" "$DIR/src/launcher.js" --server "$@"\n`
+  );
+  fs.chmodSync(shServer, 0o755);
 }
 
 const sizeMb = (() => {

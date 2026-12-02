@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
+import { createCoverOcr } from '../public/coverOcr.js';
 import { createCoverTranslator, layoutBlock, normalizeCoverSettings } from '../public/coverTranslate.js';
 import {
   ctcDecode,
@@ -18,8 +19,17 @@ import {
   scaleBoxes,
   toDetTensor,
 } from '../public/ocrCore.js';
-import { createOcrComponent, parseCharacterDict } from '../src/bilibili/ocr.js';
+import {
+  createOcrComponent,
+  parseCharacterDict,
+  parsePamRgba,
+  resizeRgbaBilinear,
+  resolveCoverImageUrl,
+  resolveOcrWorkerCount,
+  warpQuadRgbaBilinear,
+} from '../src/bilibili/ocr.js';
 import { isModelNotInstalledError } from '../src/bilibili/models.js';
+import { createAppServer } from '../src/server.js';
 
 test('planDetResize keeps the aspect ratio on a multiple of 32 and caps the long side', () => {
   assert.deepEqual(planDetResize(640, 360), { width: 640, height: 352 });
@@ -410,6 +420,304 @@ test('OCR component downloads both archives, verifies them and keeps only the mo
     await assert.rejects(tampered.installModel(), /校验失败/);
     assert.equal(tampered.getModelInfo().installed, false);
     assert.match(tampered.getModelInfo().error, /校验失败/);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('image helpers parse PAM RGBA, resize/warp bilinearly, and normalize hdslb URLs', () => {
+  const header = Buffer.from('P7\nWIDTH 2\nHEIGHT 2\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n', 'ascii');
+  const pixels = Buffer.from([
+    255, 0, 0, 255, 0, 255, 0, 255,
+    0, 0, 255, 255, 255, 255, 0, 255,
+  ]);
+  const parsed = parsePamRgba(Buffer.concat([header, pixels]));
+  assert.equal(parsed.width, 2);
+  assert.equal(parsed.height, 2);
+  assert.deepEqual([...parsed.rgba.slice(0, 4)], [255, 0, 0, 255]);
+
+  const resized = resizeRgbaBilinear(parsed.rgba, 2, 2, 4, 4);
+  assert.equal(resized.length, 4 * 4 * 4);
+  assert.equal(resized[0], 255);
+
+  const warped = warpQuadRgbaBilinear(resized, 4, 4, {
+    quad: [[0, 0], [4, 0], [4, 4], [0, 4]],
+  });
+  assert.equal(warped.width % 16, 0);
+  assert.equal(warped.rgba.length, warped.width * 48 * 4);
+
+  assert.equal(
+    resolveCoverImageUrl('https://i0.hdslb.com/bfs/archive/abc.jpg'),
+    'https://i0.hdslb.com/bfs/archive/abc.jpg@640w_360h_1c.jpg'
+  );
+  assert.equal(
+    resolveCoverImageUrl('/api/cover?url=' + encodeURIComponent('https://i1.hdslb.com/bfs/archive/xyz.png@320w_180h.webp')),
+    'https://i1.hdslb.com/bfs/archive/xyz.png@320w_180h.webp'
+  );
+  assert.throws(() => resolveCoverImageUrl('https://example.com/evil.jpg'), /仅支持抓取 B 站封面图片/);
+});
+
+test('createOcrComponent recognizes covers on backend, deduplicates cache, and prioritizes queued jobs', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bili-ocr-rec-'));
+  try {
+    const modelDir = path.join(dir, 'ocr', 'ppocr-v5-mobile');
+    await fs.mkdir(modelDir, { recursive: true });
+    await fs.writeFile(path.join(modelDir, 'det.onnx'), 'DET');
+    await fs.writeFile(path.join(modelDir, 'rec.onnx'), 'REC');
+    await fs.writeFile(path.join(modelDir, 'dict.txt'), '甲\n乙\n');
+
+    let releaseFirstFetch;
+    const firstFetchGate = new Promise((resolve) => {
+      releaseFirstFetch = resolve;
+    });
+    const fetchOrder = [];
+    let releasedCount = 0;
+
+    const fetchFn = async (url) => {
+      fetchOrder.push(url);
+      if (fetchOrder.length === 1) await firstFetchGate;
+      return new Response(new Uint8Array([1, 2, 3, 4]), {
+        status: 200,
+        headers: { 'content-type': 'image/jpeg' },
+      });
+    };
+
+    const decodeImageFn = async () => ({
+      width: 160,
+      height: 96,
+      rgba: new Uint8ClampedArray(160 * 96 * 4).fill(255),
+    });
+
+    const loadOrtModule = async () => ({
+      Tensor: class Tensor {
+        constructor(type, data, dims) {
+          this.type = type;
+          this.data = data;
+          this.dims = dims;
+        }
+      },
+      InferenceSession: {
+        create: async (bytes) => {
+          const kind = Buffer.from(bytes).toString('utf8');
+          if (kind === 'DET') {
+            return {
+              inputNames: ['x'],
+              outputNames: ['prob'],
+              run: async (feeds) => {
+                const [, , h, w] = feeds.x.dims;
+                const prob = new Float32Array(h * w);
+                for (let y = 16; y < 48; y += 1) {
+                  for (let x = 20; x < 100; x += 1) {
+                    prob[y * w + x] = 0.9;
+                  }
+                }
+                return { prob: { data: prob, dims: [1, 1, h, w] } };
+              },
+              release: async () => {
+                releasedCount += 1;
+              },
+            };
+          }
+          return {
+            inputNames: ['x'],
+            outputNames: ['logits'],
+            run: async () => {
+              // dict has ['甲', '乙'], so class indices are: 0=blank, 1='甲', 2='乙', 3=' '
+              const classes = 4;
+              const steps = 3;
+              const data = new Float32Array(steps * classes).fill(-10);
+              data[0 * classes + 1] = 8; // 甲
+              data[1 * classes + 0] = 8; // blank
+              data[2 * classes + 2] = 8; // 乙
+              return { logits: { data, dims: [1, steps, classes] } };
+            },
+            release: async () => {
+              releasedCount += 1;
+            },
+          };
+        },
+      },
+    });
+
+    const uninstalled = createOcrComponent({
+      dataDir: path.join(dir, 'empty'),
+      fetchFn,
+      loadOrtModule,
+      decodeImageFn,
+    });
+    await assert.rejects(
+      uninstalled.recognizeCover('https://i0.hdslb.com/bfs/archive/missing.jpg'),
+      (err) => isModelNotInstalledError(err) && err.category === 'ocr'
+    );
+
+    const component = createOcrComponent({ dataDir: dir, fetchFn, loadOrtModule, decodeImageFn });
+
+    const p1 = component.recognizeCover('https://i0.hdslb.com/bfs/archive/one.jpg');
+    const p2 = component.recognizeCover('https://i0.hdslb.com/bfs/archive/two.jpg');
+    const p3 = component.recognizeCover('https://i0.hdslb.com/bfs/archive/three.jpg', { priority: true });
+    releaseFirstFetch();
+
+    const [r1, r2, r3] = await Promise.all([p1, p2, p3]);
+    assert.equal(r1.width, 160);
+    assert.equal(r1.height, 96);
+    assert.equal(r1.lines.length, 1);
+    assert.equal(r1.lines[0].text, '甲乙');
+    assert.equal(r2.lines[0].text, '甲乙');
+    assert.equal(r3.lines[0].text, '甲乙');
+
+    // Priority job p3 jumped ahead of p2 while p1 was fetching.
+    assert.deepEqual(fetchOrder, [
+      'https://i0.hdslb.com/bfs/archive/one.jpg@640w_360h_1c.jpg',
+      'https://i0.hdslb.com/bfs/archive/three.jpg@640w_360h_1c.jpg',
+      'https://i0.hdslb.com/bfs/archive/two.jpg@640w_360h_1c.jpg',
+    ]);
+
+    // Equivalent raw and /api/cover-wrapped URL hit the backend cache without another fetch.
+    const cached = await component.recognizeCover('/api/cover?url=' + encodeURIComponent('https://i0.hdslb.com/bfs/archive/one.jpg'));
+    assert.equal(cached.lines[0].text, '甲乙');
+    assert.equal(fetchOrder.length, 3);
+
+    await component.uninstallModel();
+    assert.equal(releasedCount, 2);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('POST /api/ocr/recognize and createCoverOcr keep OCR server-side and handle missing model retries', async () => {
+  let installed = false;
+  let callCount = 0;
+  const mockOcrComponent = {
+    getModelInfo: () => ({ id: 'ppocr-v5-mobile', category: 'ocr', installed }),
+    recognizeCover: async (url, { priority } = {}) => {
+      callCount += 1;
+      if (!installed) {
+        const err = new Error('封面文字识别模型尚未下载');
+        err.code = 'MODEL_NOT_INSTALLED';
+        err.category = 'ocr';
+        err.statusCode = 409;
+        throw err;
+      }
+      return {
+        width: 640,
+        height: 360,
+        lines: [{ text: priority ? `PRI:${url}` : url, score: 0.99, box: { left: 0.1, top: 0.1, width: 0.4, height: 0.1 } }],
+      };
+    },
+  };
+
+  const server = createAppServer({ host: '127.0.0.1', port: 0, ocrComponent: mockOcrComponent });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const port = server.address().port;
+    const baseUrl = `http://127.0.0.1:${port}`;
+    const client = createCoverOcr({
+      endpoint: `${baseUrl}/api/ocr/recognize`,
+      fetchFn: fetch,
+    });
+
+    // Legacy client-side ORT and OCR model file routes are gone.
+    const ortRes = await fetch(`${baseUrl}/vendor/ort/ort.wasm.bundle.min.mjs`);
+    assert.equal(ortRes.status, 404);
+    const fileRes = await fetch(`${baseUrl}/api/ocr/files/det.onnx`);
+    assert.equal(fileRes.status, 404);
+
+    // Uninstalled -> 409 MODEL_NOT_INSTALLED and NOT cached on the client.
+    await assert.rejects(
+      client.recognize('https://i0.hdslb.com/bfs/archive/demo.jpg'),
+      (err) => err.code === 'MODEL_NOT_INSTALLED' && err.category === 'ocr' && err.status === 409
+    );
+
+    // Once installed on backend, retry succeeds and then caches client-side.
+    installed = true;
+    const ok1 = await client.recognize('https://i0.hdslb.com/bfs/archive/demo.jpg', { priority: true });
+    assert.equal(ok1.width, 640);
+    assert.equal(ok1.lines[0].text, 'PRI:https://i0.hdslb.com/bfs/archive/demo.jpg');
+    const ok2 = await client.recognize('https://i0.hdslb.com/bfs/archive/demo.jpg');
+    assert.deepEqual(ok2, ok1);
+    assert.equal(callCount, 2);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('resolveOcrWorkerCount clamps bounds and createOcrComponent processes multiple covers concurrently with priority', async () => {
+  assert.equal(resolveOcrWorkerCount(null, 2), 1);
+  assert.equal(resolveOcrWorkerCount(null, 4), 2);
+  assert.equal(resolveOcrWorkerCount(null, 12), 4);
+  assert.equal(resolveOcrWorkerCount(16, 12), 8);
+
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bili-ocr-conc-'));
+  try {
+    const modelDir = path.join(dir, 'ocr', 'ppocr-v5-mobile');
+    await fs.mkdir(modelDir, { recursive: true });
+    await fs.writeFile(path.join(modelDir, 'det.onnx'), 'DET');
+    await fs.writeFile(path.join(modelDir, 'rec.onnx'), 'REC');
+    await fs.writeFile(path.join(modelDir, 'dict.txt'), '甲\n');
+
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const gates = [];
+    const started = [];
+
+    const fetchFn = async (url) => {
+      started.push(url);
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => gates.push(() => {
+        inFlight -= 1;
+        resolve();
+      }));
+      return new Response(new Uint8Array([1]), { status: 200, headers: { 'content-type': 'image/jpeg' } });
+    };
+
+    const component = createOcrComponent({
+      dataDir: dir,
+      concurrency: 2,
+      fetchFn,
+      decodeImageFn: async () => ({ width: 64, height: 64, rgba: new Uint8ClampedArray(64 * 64 * 4).fill(255) }),
+      loadOrtModule: async () => ({
+        Tensor: class Tensor { constructor(type, data, dims) { this.type = type; this.data = data; this.dims = dims; } },
+        InferenceSession: {
+          create: async () => ({
+            inputNames: ['x'],
+            outputNames: ['out'],
+            run: async (feeds) => {
+              const [, , h, w] = feeds.x.dims;
+              return { out: { data: new Float32Array(h * w), dims: [1, 1, h, w] } };
+            },
+            release: async () => {},
+          }),
+        },
+      }),
+    });
+
+    assert.equal(component.getConcurrency(), 2);
+
+    const p1 = component.recognizeCover('https://i0.hdslb.com/bfs/archive/a.jpg');
+    const p2 = component.recognizeCover('https://i0.hdslb.com/bfs/archive/b.jpg');
+    const p3 = component.recognizeCover('https://i0.hdslb.com/bfs/archive/c.jpg');
+    const p4 = component.recognizeCover('https://i0.hdslb.com/bfs/archive/d.jpg', { priority: true });
+
+    // Wait until the first 2 slots enter fetch simultaneously.
+    while (gates.length < 2) await new Promise((r) => setTimeout(r, 5));
+    assert.equal(maxInFlight, 2);
+
+    // Release active jobs as they arrive; d (priority) must run before c.
+    while (started.length < 4 || gates.length > 0) {
+      if (gates.length > 0) gates.shift()();
+      await new Promise((r) => setTimeout(r, 5));
+    }
+
+    await Promise.all([p1, p2, p3, p4]);
+    assert.deepEqual(started, [
+      'https://i0.hdslb.com/bfs/archive/a.jpg@640w_360h_1c.jpg',
+      'https://i0.hdslb.com/bfs/archive/b.jpg@640w_360h_1c.jpg',
+      'https://i0.hdslb.com/bfs/archive/d.jpg@640w_360h_1c.jpg',
+      'https://i0.hdslb.com/bfs/archive/c.jpg@640w_360h_1c.jpg',
+    ]);
+
+    await component.shutdown();
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }

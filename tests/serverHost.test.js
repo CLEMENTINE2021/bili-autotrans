@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import test from 'node:test';
 
+import { getLanUrls, isWildcardHost, resolveLauncherHost } from '../src/launcher.js';
 import { createAppServer } from '../src/server.js';
 
 function request(port, hostHeader) {
@@ -31,4 +32,24 @@ test('a loopback-only server rejects requests addressed to another host name (DN
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('launcher defaults to personal loopback mode and switches to 0.0.0.0 with --server', () => {
+  assert.equal(resolveLauncherHost([], {}), '127.0.0.1');
+  assert.equal(resolveLauncherHost([], { HOST: '192.168.1.10' }), '192.168.1.10');
+  assert.equal(resolveLauncherHost(['--server'], {}), '0.0.0.0');
+  assert.equal(resolveLauncherHost(['--server'], { HOST: '127.0.0.1' }), '0.0.0.0');
+  assert.equal(resolveLauncherHost(['--server', '--host=10.0.0.5'], {}), '10.0.0.5');
+  assert.equal(isWildcardHost('0.0.0.0'), true);
+  assert.equal(isWildcardHost('127.0.0.1'), false);
+  assert.deepEqual(
+    getLanUrls(3100, {
+      lo: [{ address: '127.0.0.1', family: 'IPv4', internal: true }],
+      eth0: [
+        { address: '192.168.1.88', family: 'IPv4', internal: false },
+        { address: 'fe80::1', family: 'IPv6', internal: false },
+      ],
+    }),
+    ['http://192.168.1.88:3100']
+  );
 });

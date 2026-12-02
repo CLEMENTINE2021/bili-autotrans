@@ -55,8 +55,10 @@ import {
 } from '../public/i18n.js';
 import {
   createAuthManager,
+  createAuthSessionStore,
   extractAuthCookiesFromResponse,
   hasSessdataCookie,
+  isValidAuthSessionId,
   maskCookieSummary,
 } from '../src/bilibili/auth.js';
 import { encodeQrMatrix, renderQrSvg } from '../src/bilibili/qrcode.js';
@@ -2845,35 +2847,53 @@ test('HTTP auth endpoints control extract high_res and subtitle ai_subtitle acce
   const addr = server.address();
   const base = `http://127.0.0.1:${addr.port}`;
 
+  // Simulate a real browser cookie jar preserving HttpOnly biliweb_sid across requests
+  const cookies = new Map();
+  const clientFetch = async (urlPath, init = {}) => {
+    const headers = { ...(init.headers || {}) };
+    if (cookies.size > 0) {
+      headers.Cookie = [...cookies.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
+    }
+    const res = await fetch(`${base}${urlPath}`, { ...init, headers });
+    const setCookies = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [];
+    for (const sc of setCookies) {
+      const pair = String(sc).split(';')[0] || '';
+      const eq = pair.indexOf('=');
+      if (eq > 0) cookies.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
+    }
+    return res;
+  };
+
   try {
     // Extract while logged out -> try_look & needLogin subtitles
-    const ex1 = await (await fetch(`${base}/api/extract`, {
+    const ex1 = await (await clientFetch('/api/extract', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: 'BV1auth00001' }),
     })).json();
     assert.equal(ex1.data.mechanism.mode, 'try_look');
+    assert.ok(cookies.get('biliweb_sid'));
     const sid = ex1.data.sessionId;
 
-    const sub1 = await (await fetch(`${base}/api/subtitles?session=${sid}`)).json();
+    const sub1 = await (await clientFetch(`/api/subtitles?session=${sid}`)).json();
     assert.equal(sub1.needLogin, true);
     assert.equal(sub1.tracks.length, 0);
 
     // QR login flow
-    const qrRes = await (await fetch(`${base}/api/auth/qrcode`, { method: 'POST' })).json();
+    const qrRes = await (await clientFetch('/api/auth/qrcode', { method: 'POST' })).json();
     assert.equal(qrRes.qrcodeKey, 'k99');
     pollDone = true;
-    const pollRes = await (await fetch(`${base}/api/auth/qrcode/poll?key=k99`)).json();
+    const pollRes = await (await clientFetch('/api/auth/qrcode/poll?key=k99')).json();
     assert.equal(pollRes.status, 'confirmed');
     assert.equal(pollRes.auth.user.uname, 'BiliTester');
 
     // Existing session's subtitle cache was cleared and dynamically picks up new login!
-    const sub2 = await (await fetch(`${base}/api/subtitles?session=${sid}`)).json();
+    const sub2 = await (await clientFetch(`/api/subtitles?session=${sid}`)).json();
     assert.equal(sub2.needLogin, false);
     assert.equal(sub2.items[0].content, '已登录字幕');
 
     // Disable highRes and aiSubtitle via PipePipe-style Access Control
-    const setRes = await (await fetch(`${base}/api/auth/settings`, {
+    const setRes = await (await clientFetch('/api/auth/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ highRes: false, aiSubtitle: false }),
@@ -2881,14 +2901,14 @@ test('HTTP auth endpoints control extract high_res and subtitle ai_subtitle acce
     assert.equal(setRes.auth.canUseHighRes, false);
     assert.equal(setRes.auth.canUseSubtitles, false);
 
-    const ex2 = await (await fetch(`${base}/api/extract`, {
+    const ex2 = await (await clientFetch('/api/extract', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: 'BV1auth00001' }),
     })).json();
     assert.equal(ex2.data.mechanism.mode, 'try_look');
 
-    const sub3 = await (await fetch(`${base}/api/subtitles?session=${sid}`)).json();
+    const sub3 = await (await clientFetch(`/api/subtitles?session=${sid}`)).json();
     assert.equal(sub3.needLogin, true);
 
     assert.deepEqual(seenExtractCookies, ['', '']);
@@ -4525,5 +4545,169 @@ test('/api/models lists categories, guards writes, and /api/translate reports a 
     assert.equal(trJson.category, 'translate');
   } finally {
     server.close();
+  }
+});
+
+test('multi-user HttpOnly auth session isolation separates logins, subtitle caches, and disk files per browser', async () => {
+  assert.equal(isValidAuthSessionId('../etc/passwd'), false);
+  assert.equal(isValidAuthSessionId('a1b2c3d4e5f60718293a4b5c6d7e8f90'), true);
+
+  const sessionsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'biliweb-multi-auth-'));
+  const store = createAuthSessionStore({ sessionsDir });
+  await assert.rejects(() => store.getManager('../bad'), /Invalid auth session id/);
+
+  const verifyCookieFn = async (cookie) => {
+    if (cookie.includes('tok_user_a')) return { isLogin: true, user: { mid: 111, uname: 'Alice', face: '' } };
+    if (cookie.includes('tok_user_b')) return { isLogin: true, user: { mid: 222, uname: 'Bob', face: '' } };
+    return { isLogin: false, user: null };
+  };
+  const authFetcher = async (url, init = {}) => {
+    const u = String(url);
+    if (u.includes('/x/web-interface/nav')) {
+      const ck = init.headers?.Cookie || '';
+      const nav = await verifyCookieFn(ck);
+      return new Response(
+        JSON.stringify({ code: 0, data: nav.isLogin ? { isLogin: true, ...nav.user } : { isLogin: false } }),
+        { status: 200 }
+      );
+    }
+    throw new Error(`Unexpected fetch: ${u}`);
+  };
+  const serverOpts = () => ({
+    host: '127.0.0.1',
+    port: 0,
+    authSessionsDir: sessionsDir,
+    authFetcher,
+    extractVideoFn: async (_input, { cookie }) => ({
+      bvid: 'BV1multi0001',
+      aid: 555,
+      cid: 666,
+      pageNumber: 1,
+      timestamp: 0,
+      title: 'Multi User Video',
+      partTitle: '',
+      description: '',
+      thumbnailUrl: '',
+      duration: 20,
+      pubdate: 0,
+      uploader: { mid: 1, name: 'Up', avatarUrl: '' },
+      stats: {},
+      pages: [],
+      relatedVideos: [],
+      customCookie: cookie,
+      deliveryMode: 'dash',
+      videoStreams: [],
+      audioStreams: [],
+      durlStreams: [],
+      mechanism: { mode: cookie ? 'cookie' : 'try_look' },
+    }),
+    fetchSubtitlesFn: async ({ cookie }) => ({
+      needLogin: !cookie,
+      hasCookie: Boolean(cookie),
+      tracks: cookie ? [{ lan: 'zh-CN', lanDoc: '中文', isAi: false }] : [],
+      selectedLan: cookie ? 'zh-CN' : null,
+      selectedLanDoc: cookie ? '中文' : '',
+      items: cookie ? [{ index: 0, from: 0, to: 2, content: `sub:${cookie}` }] : [],
+    }),
+  });
+
+  const makeBrowser = (getBase) => {
+    const jar = new Map();
+    const lastSetHeaders = [];
+    const req = async (urlPath, init = {}) => {
+      const headers = { ...(init.headers || {}) };
+      if (jar.size > 0) {
+        headers.Cookie = [...jar.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
+      }
+      const res = await fetch(`${getBase()}${urlPath}`, { ...init, headers });
+      const scList = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [];
+      for (const sc of scList) {
+        lastSetHeaders.push(sc);
+        const pair = String(sc).split(';')[0] || '';
+        const eq = pair.indexOf('=');
+        if (eq > 0) jar.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
+      }
+      return res;
+    };
+    return { req, jar, lastSetHeaders };
+  };
+
+  let server1 = createAppServer(serverOpts());
+  await new Promise((resolve) => server1.listen(0, '127.0.0.1', resolve));
+  let base = `http://127.0.0.1:${server1.address().port}`;
+  const browserA = makeBrowser(() => base);
+  const browserB = makeBrowser(() => base);
+
+  try {
+    // Both browsers get separate HttpOnly SameSite=Lax cookies on initial load
+    const stA1 = await (await browserA.req('/api/status')).json();
+    const stB1 = await (await browserB.req('/api/status')).json();
+    assert.equal(stA1.auth.loggedIn, false);
+    assert.equal(stB1.auth.loggedIn, false);
+    assert.notEqual(browserA.jar.get('biliweb_sid'), browserB.jar.get('biliweb_sid'));
+    assert.match(browserA.lastSetHeaders[0], /HttpOnly/i);
+    assert.match(browserA.lastSetHeaders[0], /SameSite=Lax/i);
+
+    // Browser A logs in as Alice; Browser B must stay logged out and isolated!
+    const loginA = await (await browserA.req('/api/auth/cookie', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cookie: 'SESSDATA=tok_user_a; DedeUserID=111' }),
+    })).json();
+    assert.equal(loginA.auth.user.uname, 'Alice');
+
+    const stB2 = await (await browserB.req('/api/auth/status')).json();
+    assert.equal(stB2.auth.loggedIn, false);
+
+    // Browser B logs in as Bob; Browser A must still be Alice!
+    const loginB = await (await browserB.req('/api/auth/cookie', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cookie: 'SESSDATA=tok_user_b; DedeUserID=222' }),
+    })).json();
+    assert.equal(loginB.auth.user.uname, 'Bob');
+
+    const stA2 = await (await browserA.req('/api/auth/status')).json();
+    assert.equal(stA2.auth.user.uname, 'Alice');
+
+    // Both extract & fetch subtitles with their own isolated cookies
+    const exA = await (await browserA.req('/api/extract', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: 'BV1multi0001' }),
+    })).json();
+    const exB = await (await browserB.req('/api/extract', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: 'BV1multi0001' }),
+    })).json();
+    const subA = await (await browserA.req(`/api/subtitles?session=${exA.data.sessionId}`)).json();
+    const subB = await (await browserB.req(`/api/subtitles?session=${exB.data.sessionId}`)).json();
+    assert.match(subA.items[0].content, /tok_user_a/);
+    assert.match(subB.items[0].content, /tok_user_b/);
+
+    // Browser A logs out -> Browser B remains logged in as Bob!
+    await browserA.req('/api/auth/logout', { method: 'POST' });
+    assert.equal((await (await browserA.req('/api/auth/status')).json()).auth.loggedIn, false);
+    assert.equal((await (await browserB.req('/api/auth/status')).json()).auth.user.uname, 'Bob');
+
+    // Restart server -> Browser B reloads Bob from disk; brand-new Browser C starts logged out!
+    await new Promise((resolve) => server1.close(resolve));
+    const server2 = createAppServer(serverOpts());
+    await new Promise((resolve) => server2.listen(0, '127.0.0.1', resolve));
+    base = `http://127.0.0.1:${server2.address().port}`;
+    try {
+      const stBAfterRestart = await (await browserB.req('/api/auth/status')).json();
+      assert.equal(stBAfterRestart.auth.loggedIn, true);
+      assert.equal(stBAfterRestart.auth.user.uname, 'Bob');
+
+      const browserC = makeBrowser(() => base);
+      const stC = await (await browserC.req('/api/auth/status')).json();
+      assert.equal(stC.auth.loggedIn, false);
+    } finally {
+      await new Promise((resolve) => server2.close(resolve));
+    }
+  } finally {
+    await fs.rm(sessionsDir, { recursive: true, force: true });
   }
 });

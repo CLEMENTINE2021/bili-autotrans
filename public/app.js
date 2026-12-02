@@ -19,13 +19,13 @@ import { createSystemNotices } from './systemNotices.js?v=1';
 import { createSubtitleController } from './subtitleUi.js?v=36';
 import { createFeedTabsUi } from './feedTabsUi.js?v=1';
 import { filterItems } from './feedTabs.js?v=1';
-import { createCoverOcr } from './coverOcr.js?v=2';
+import { createCoverOcr } from './coverOcr.js?v=3';
 import {
   COVER_SETTINGS_KEY,
   createCoverTranslator,
   createVisibilityObserver,
   loadCoverSettings,
-} from './coverTranslate.js?v=10';
+} from './coverTranslate.js?v=11';
 
 const PREFS_KEY = 'pipepipe_bili_danmaku_v1';
 const CODEC_RANK = { avc: 3, av1: 2, vp9: 2, hevc: 1 };
@@ -274,7 +274,7 @@ const systemNotices = createSystemNotices({ container: elements.systemNotices, t
 const feedTabsUi = createFeedTabsUi({ elements, t, onSelect: (kind) => loadFeed(kind) });
 const customFeedPages = new Map();
 
-// Text printed on covers: read by the OCR worker, translated by the local model, drawn over the cover.
+// Text printed on covers: recognized and translated on the backend, drawn over the cover on the client.
 async function translateCoverTexts(texts, targetLang, mode = 'cover') {
   const res = await fetch('/api/translate', {
     method: 'POST',
