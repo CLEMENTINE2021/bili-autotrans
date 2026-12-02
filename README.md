@@ -30,6 +30,7 @@ Two things are worth doing right after the first launch:
 2. **Install all the models.** Open **Models** and press **Install all**. That gives you subtitle translation, speech-to-text and cover reading, so there is always a way to get a translation, whatever the video offers. Nothing is downloaded until you do this, and you can remove any model later.
 
 ## Features
+<img width="1850" height="986" alt="Screenshot_2026-12-02_13-36-41" src="https://github.com/user-attachments/assets/636e4796-1fdd-4d62-867e-fb06a50773eb" />
 
 <img width="1809" height="979" alt="Screenshot_2026-12-01_14-03-05" src="https://github.com/user-attachments/assets/9f9e9e38-6172-4075-bc37-e9c76a0dac3d" />
 
