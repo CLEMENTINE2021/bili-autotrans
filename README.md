@@ -4,22 +4,15 @@
 
 ## Why this exists
 
-If you don't read Chinese, Bilibili's international site is hard to use:
-
-- **Most videos only have Chinese subtitles**, and many have none at all.
-- **Covers are full of Chinese lettering**, so you can't tell what a video is about before you open it.
-- **The website is heavy.** It loads a lot, and it is slow on many connections and older computers.
-
-Bili AutoTrans is a small player that runs on your own computer and fixes those three things:
-
-- **Subtitles in your language.** It translates the Chinese subtitles with a small AI model that runs locally. If a video has no subtitles, it listens to the audio, writes them out with speech recognition, and translates those too.
-- **Covers you can read.** It finds the Chinese text printed on a cover and puts a translation on top of it. Choose whether every cover is translated, or only the one under your pointer.
-- **A light, quick page.** The front end is plain HTML and JavaScript with no framework, so the home page, search and player open quickly.
-
-Titles, descriptions, comments and danmaku (bullet comments) use Bilibili's own translations for the language you pick, so there is nothing extra to run for those.
-
-Translation, speech recognition and cover reading all happen **on your computer**. By default, nothing you watch is sent to a translation service.
-
+the best way to learn about China is bilibili, it has a great deal of large budget videos and less copyright restriction.
+but most of bilibili contents only have Chinese subtitles, that is literally unapproachable for the most of people.
+so i made this desktop application.
+it uses translation model to translate Chinese subtitles into your language. even if a video doesn't have any subtitles, it can still output translation subtitles from voice to text model.
+besides it translate video covers into your language using OCR model !!
+i made it with claude. but i know about product design and did a lot of efficiency optimization, so don't worry about the usability.(it actually way more fluent than the original)
+along with bilibili's official titles, danmu, comments translation, you can enjoy the whole bilibili contents without any barriers!
+all services run on your pc locally. this means i can't profit from it. but meanwhile you may need a modern pc to use it.(it runs fluently on my16g ram, r5 3600 and rtx2070)
+once you install it, double click the shortcut icon on your desktop or startup menu, your default browser will pop up and run this app.
 > **Unofficial project.** Not affiliated with, endorsed by, or connected to Bilibili or the PipePipe project. See [Disclaimer](#disclaimer).
 
 ## Get the best results
