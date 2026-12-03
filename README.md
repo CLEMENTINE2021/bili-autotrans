@@ -10,9 +10,11 @@ but most of bilibili contents only have Chinese subtitles, that is literally una
 so i made this desktop application.
 it uses translation model to translate Chinese subtitles into your language. even if a video doesn't have any subtitles, it can still output translation subtitles from voice to text model.
 besides it translate video covers into your language using OCR model !!
+
 i made it with claude. but i know about product design and did a lot of efficiency optimization, so don't worry about the usability.(it actually way more fluent than the original)
 along with bilibili's official titles, danmu, comments translation, you can enjoy the whole bilibili contents without any barriers!
 all services run on your pc locally. this means i can't profit from it. but meanwhile you may need a modern pc to use it.(it runs fluently on my16g ram, r5 3600 and rtx2070)
+
 once you install it, double click the shortcut icon on your desktop or startup menu, your default browser will pop up and run this app.
 > **Unofficial project.** Not affiliated with, endorsed by, or connected to Bilibili or the PipePipe project. See [Disclaimer](#disclaimer).
 
