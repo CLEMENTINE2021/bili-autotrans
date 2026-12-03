@@ -5,6 +5,7 @@
 ## Why this exists
 
 the best way to learn about China is bilibili, it has a great deal of large budget videos and less copyright restriction.
+
 but most of bilibili contents only have Chinese subtitles, that is literally unapproachable for the most of people.
 so i made this desktop application.
 it uses translation model to translate Chinese subtitles into your language. even if a video doesn't have any subtitles, it can still output translation subtitles from voice to text model.
