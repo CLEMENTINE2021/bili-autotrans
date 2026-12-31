@@ -1,4 +1,4 @@
-import { needsResidualTranslation, needsTranslation as needsTranslationForTarget } from './langDetect.js';
+import { hasChinese, needsResidualTranslation, needsTranslation as needsTranslationForTarget } from './langDetect.js';
 
 export { needsTranslationForTarget };
 
@@ -11,12 +11,8 @@ export const DENSITY_PROFILES = {
   balanced: { maxActive: 38, heightRatio: 0.8, minGapPx: 26, fixedMaxLanes: 3 },
   full: { maxActive: 75, heightRatio: 0.92, minGapPx: 16, fixedMaxLanes: 4 },
 };
-const MICRO_BATCH_MS = 60;
-const MICRO_BATCH_MAX = 4;
-const MAX_PENDING_QUEUE = 60;
-const CACHED_MORPH_DELAY_MS = 220;
-const PREFETCH_LOOKAHEAD_SEC = 6.5;
-const PREFETCH_BATCH_MAX = 4;
+const PREFETCH_LOOKAHEAD_SEC = 12;
+const BATCH_SIZE = 4;
 const MAX_CACHE_SIZE = 4000;
 
 function normalizeCacheKey(text) {
@@ -46,12 +42,13 @@ export function hasHorizontalOverlap(aX, aWidth, bX, bWidth, minGapPx = 12) {
 
 /**
  * Browser-side danmaku overlay synced to HTMLVideoElement time, play/pause, seek, and playbackRate.
- * Supports on-appearance Chinese -> English translation morphing.
+ * Prefetches missing translations and updates any matching comments already on screen.
  */
 export class DanmakuRenderer {
-  constructor(layerEl, videoEl, { onTranslateError } = {}) {
+  constructor(layerEl, videoEl, { translateTexts, onTranslateError } = {}) {
     this.layerEl = layerEl;
     this.videoEl = videoEl;
+    this.translateTexts = translateTexts;
     this.onTranslateError = onTranslateError;
 
     this.items = [];
@@ -71,19 +68,9 @@ export class DanmakuRenderer {
     this.rafId = null;
     this.lastFrameMs = 0;
 
-    this.measureEl = document.createElement('span');
-    this.measureEl.className = 'danmaku-item danmaku-translated';
-    this.measureEl.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;top:-9999px;left:-9999px;';
-    this.layerEl.appendChild(this.measureEl);
-
-    // On-appearance translation state
     this.translationCache = new Map();
-    this.prefetchedKeys = new Set();
-    this.pendingTranslateQueue = [];
-    this.batchTimer = null;
-    this.prefetchAbortController = null;
-    this.activeAbortControllers = new Set();
-    this.timers = new Set();
+    this.translationRequest = null;
+    this.nextCheckMs = 0;
 
     this.stageWidth = layerEl.clientWidth || 800;
     this.stageHeight = layerEl.clientHeight || 400;
@@ -107,7 +94,6 @@ export class DanmakuRenderer {
   }
 
   setItems(items = []) {
-    this.clearActive();
     this.items = Array.isArray(items) ? items : [];
     this.resyncToCurrentTime();
     if (this.enabled && !this.videoEl.paused && !this.videoEl.ended) {
@@ -129,56 +115,25 @@ export class DanmakuRenderer {
     }
   }
 
-  resetActiveEntriesToOriginal() {
-    for (const entry of [...this.activeScroll, ...this.activeFixed]) {
-      if (!entry.removed && entry.el.isConnected && entry.originalText) {
-        entry.el.textContent = entry.originalText;
-        entry.el.style.fontSize = `${entry.baseFontSize}px`;
-        entry.el.classList.remove('danmaku-translated', 'danmaku-morph-out', 'danmaku-morph-in');
-        entry.width = entry.el.offsetWidth || entry.width;
-        entry.reservedWidth = entry.width;
-        entry.isTranslated = false;
-      }
-    }
-  }
-
   setTargetLang(targetLang) {
     const next = String(targetLang || 'en').trim().toLowerCase() || 'en';
     if (next === this.targetLang) return;
     this.targetLang = next;
-    this.cancelPendingTranslations();
     this.translationCache.clear();
-    this.prefetchedKeys.clear();
-    this.resetActiveEntriesToOriginal();
-    if (this.translateEnabled) {
-      for (const entry of [...this.activeScroll, ...this.activeFixed]) {
-        if (!entry.removed && this.shouldTranslateItem(entry.originalText, entry.officialTranslated)) {
-          this.scheduleEntryTranslation(entry);
-        }
-      }
-    }
+    // The old list can contain official translations in the previous language.
+    this.items = [];
+    this.resyncToCurrentTime();
   }
 
   shouldTranslateItem(text, officialTranslated = false) {
-    return needsResidualTranslation(text, this.targetLang, {
-      officialTranslated: Boolean(officialTranslated),
-    });
+    if (this.targetLang === 'zh' || !hasChinese(text)) return false;
+    return needsResidualTranslation(text, this.targetLang, { officialTranslated });
   }
 
   setTranslateEnabled(enabled) {
+    if (this.translateEnabled === Boolean(enabled)) return;
     this.translateEnabled = Boolean(enabled);
-    if (!this.translateEnabled) {
-      this.cancelPendingTranslations();
-      this.resetActiveEntriesToOriginal();
-      return;
-    }
-
-    // Translate currently visible untranslated items right away
-    for (const entry of [...this.activeScroll, ...this.activeFixed]) {
-      if (!entry.removed && !entry.isTranslated && this.shouldTranslateItem(entry.originalText, entry.officialTranslated)) {
-        this.scheduleEntryTranslation(entry);
-      }
-    }
+    if (!this.translateEnabled) this.cancelPendingTranslations();
   }
 
   setOpacity(value) {
@@ -200,35 +155,10 @@ export class DanmakuRenderer {
     return Math.max(125, Math.min(220, (this.stageWidth + 240) / SCROLL_DURATION_SEC));
   }
 
-  measureTranslatedWidth(text, translatedFontSize) {
-    if (!this.measureEl) return 0;
-    this.measureEl.style.fontSize = `${translatedFontSize}px`;
-    this.measureEl.textContent = text;
-    return this.measureEl.offsetWidth || 0;
-  }
-
   cancelPendingTranslations() {
-    if (this.batchTimer !== null) {
-      clearTimeout(this.batchTimer);
-      this.batchTimer = null;
-    }
-    this.pendingTranslateQueue = [];
-    for (const timer of this.timers) {
-      clearTimeout(timer);
-    }
-    this.timers.clear();
-    for (const controller of this.activeAbortControllers) {
-      controller.abort();
-    }
-    this.activeAbortControllers.clear();
-    this.abortPrefetch();
-  }
-
-  abortPrefetch() {
-    if (this.prefetchAbortController) {
-      this.prefetchAbortController.abort();
-      this.prefetchAbortController = null;
-    }
+    this.translationRequest?.abort();
+    this.translationRequest = null;
+    this.nextCheckMs = 0;
   }
 
   setCachedTranslation(rawText, translatedText) {
@@ -368,18 +298,20 @@ export class DanmakuRenderer {
 
   spawnItem(item, currentTime) {
     const profile = this.getProfile();
-    const cacheKey = normalizeCacheKey(item.text);
+    const cached = this.translateEnabled && this.translationCache.get(normalizeCacheKey(item.text));
+    const isTranslated = Boolean(cached && cached !== item.text);
 
     const el = document.createElement('span');
     el.className = `danmaku-item danmaku-${item.mode}`;
-    el.textContent = item.text;
+    el.textContent = isTranslated ? cached : item.text;
     el.style.color = item.color || '#ffffff';
     const fontSize = Math.max(15, Math.min(26, Math.round(item.size * 0.8)));
     const translatedFontSize = Math.max(13, Math.min(18, Math.round(fontSize * 0.78)));
-    el.style.fontSize = `${fontSize}px`;
+    el.style.fontSize = `${isTranslated ? translatedFontSize : fontSize}px`;
+    if (isTranslated) el.classList.add('danmaku-translated');
     this.layerEl.appendChild(el);
 
-    const width = el.offsetWidth || item.text.length * fontSize;
+    const width = el.offsetWidth || el.textContent.length * (isTranslated ? translatedFontSize : fontSize);
     const maxLanes = this.laneCount();
 
     if (item.mode === 'top' || item.mode === 'bottom') {
@@ -407,7 +339,6 @@ export class DanmakuRenderer {
         el,
         originalText: item.text,
         officialTranslated: Boolean(item.officialTranslated),
-        baseFontSize: fontSize,
         translatedFontSize,
         isFixed: true,
         lane: chosenLane,
@@ -416,26 +347,15 @@ export class DanmakuRenderer {
         reservedWidth: width,
         remainingSec: FIXED_DURATION_SEC,
         removed: false,
-        isTranslated: false,
+        isTranslated,
       };
       this.activeFixed.push(entry);
-      this.scheduleEntryTranslation(entry);
       return;
     }
 
-    // Reserve future translated width so expansion never rear-ends trailing danmaku
-    let reservedWidth = width;
-    if (this.translateEnabled && this.shouldTranslateItem(item.text, item.officialTranslated)) {
-      const cached = this.translationCache.get(cacheKey);
-      if (cached && cached !== item.text) {
-        const measuredEn = this.measureTranslatedWidth(cached, translatedFontSize);
-        if (measuredEn > 0) {
-          reservedWidth = Math.max(width, measuredEn);
-        }
-      } else {
-        reservedWidth = Math.max(width, Math.min(this.stageWidth * 0.65, Math.round(width * 1.9)));
-      }
-    }
+    // Leave space for an in-flight translation that may be longer than the original.
+    const reserve = this.translateEnabled && !cached && this.shouldTranslateItem(item.text, item.officialTranslated);
+    const reservedWidth = reserve ? Math.max(width, Math.min(this.stageWidth * 0.65, width * 1.9)) : width;
 
     const lane = findNonOverlappingScrollLane(
       this.scrollLaneLastEntry,
@@ -456,7 +376,6 @@ export class DanmakuRenderer {
       el,
       originalText: item.text,
       officialTranslated: Boolean(item.officialTranslated),
-      baseFontSize: fontSize,
       translatedFontSize,
       isFixed: false,
       lane,
@@ -467,11 +386,10 @@ export class DanmakuRenderer {
       reservedWidth,
       speed,
       removed: false,
-      isTranslated: false,
+      isTranslated,
     };
     this.scrollLaneLastEntry[lane] = entry;
     this.activeScroll.push(entry);
-    this.scheduleEntryTranslation(entry);
   }
 
   resolveLaneExpansionOverlap(expandedEntry) {
@@ -492,218 +410,62 @@ export class DanmakuRenderer {
     }
   }
 
-  scheduleEntryTranslation(entry) {
-    if (!this.translateEnabled || !this.shouldTranslateItem(entry.originalText, entry.officialTranslated)) {
-      return;
+  async prefetchLookahead(currentTime) {
+    if (!this.enabled || !this.translateEnabled || !this.translateTexts || this.targetLang === 'zh' ||
+        this.videoEl.paused || this.translationRequest || performance.now() < this.nextCheckMs) return;
+    this.nextCheckMs = performance.now() + 200;
+
+    // One bounded batch at a time. Rebuild from the playhead so slow hardware
+    // never accumulates a queue of expired comments.
+    const batch = new Map();
+    const add = (text, official) => {
+      if (batch.size >= BATCH_SIZE || !this.shouldTranslateItem(text, official)) return;
+      const key = normalizeCacheKey(text);
+      if (!this.translationCache.has(key)) batch.set(key, text);
+    };
+    const visible = () => [...this.activeScroll, ...this.activeFixed];
+    for (const entry of visible()) {
+      if (!entry.removed && !entry.isTranslated) add(entry.originalText, entry.officialTranslated);
     }
-
-    const cached = this.translationCache.get(normalizeCacheKey(entry.originalText));
-    if (cached !== undefined) {
-      if (cached && cached !== entry.originalText) {
-        const timer = setTimeout(() => {
-          this.timers.delete(timer);
-          if (!entry.removed && this.translateEnabled) {
-            this.morphEntryText(entry, cached);
-          }
-        }, CACHED_MORPH_DELAY_MS);
-        this.timers.add(timer);
-      }
-      return;
+    const limit = currentTime + PREFETCH_LOOKAHEAD_SEC * (this.videoEl.playbackRate || 1);
+    for (let i = this.nextIndex; i < this.items.length && batch.size < BATCH_SIZE; i++) {
+      const item = this.items[i];
+      if (item.time > limit || i >= this.nextIndex + 80) break;
+      add(item.text, item.officialTranslated);
     }
+    if (!batch.size) return;
 
-    if (this.pendingTranslateQueue.length >= MAX_PENDING_QUEUE) {
-      this.pendingTranslateQueue = this.pendingTranslateQueue.filter(
-        (queued) => !queued.removed && queued.el.isConnected
-      );
-      if (this.pendingTranslateQueue.length >= MAX_PENDING_QUEUE) {
-        this.pendingTranslateQueue.shift();
-      }
-    }
-
-    this.pendingTranslateQueue.push(entry);
-    if (this.pendingTranslateQueue.length >= MICRO_BATCH_MAX) {
-      if (this.batchTimer !== null) {
-        clearTimeout(this.batchTimer);
-        this.batchTimer = null;
-      }
-      this.flushTranslateBatch();
-    } else if (this.batchTimer === null) {
-      this.batchTimer = setTimeout(() => {
-        this.batchTimer = null;
-        this.flushTranslateBatch();
-      }, MICRO_BATCH_MS);
-    }
-  }
-
-  async flushTranslateBatch() {
-    if (this.pendingTranslateQueue.length === 0 || !this.translateEnabled) {
-      this.pendingTranslateQueue = [];
-      return;
-    }
-
-    const batchEntries = this.pendingTranslateQueue
-      .splice(0, MICRO_BATCH_MAX)
-      .filter((entry) => !entry.removed && entry.el.isConnected);
-
-    if (this.pendingTranslateQueue.length > 0 && this.batchTimer === null) {
-      this.batchTimer = setTimeout(() => {
-        this.batchTimer = null;
-        this.flushTranslateBatch();
-      }, MICRO_BATCH_MS);
-    }
-
-    if (batchEntries.length === 0) return;
-
-    // Live on-screen danmaku take strict priority over background lookahead prefetch
-    this.abortPrefetch();
-
-    const texts = batchEntries.map((e) => e.originalText);
     const controller = new AbortController();
-    this.activeAbortControllers.add(controller);
-
+    this.translationRequest = controller;
+    const texts = [...batch.values()];
     try {
-      const res = await fetch('/api/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          texts,
-          mode: 'danmaku',
-          targetLang: this.targetLang,
-        }),
-        signal: controller.signal,
-      });
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      const json = await res.json();
-      if (!json.ok || !Array.isArray(json.translations)) {
-        throw new Error(json.error || '翻译失败');
-      }
-
-      for (let i = 0; i < batchEntries.length; i++) {
-        const entry = batchEntries[i];
-        const translated = String(json.translations[i] || '').trim();
-        if (translated) {
-          this.setCachedTranslation(entry.originalText, translated);
-          if (!entry.removed && entry.el.isConnected && this.translateEnabled && translated !== entry.originalText) {
-            this.morphEntryText(entry, translated);
-          }
-        }
+      const results = await this.translateTexts(texts, this.targetLang, 'danmaku', { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      texts.forEach((text, i) => this.setCachedTranslation(text, results[i]?.trim() || text));
+      for (const entry of visible()) {
+        if (entry.removed || entry.isTranslated) continue;
+        const translated = this.translationCache.get(normalizeCacheKey(entry.originalText));
+        if (!translated || translated === entry.originalText) continue;
+        entry.isTranslated = true;
+        entry.el.textContent = translated;
+        entry.el.style.fontSize = `${entry.translatedFontSize}px`;
+        entry.el.classList.add('danmaku-translated', 'danmaku-morph-in');
+        entry.width = entry.el.offsetWidth || entry.width;
+        entry.reservedWidth = Math.max(entry.reservedWidth, entry.width);
+        this.resolveLaneExpansionOverlap(entry);
       }
     } catch (err) {
-      if (err?.name !== 'AbortError') {
-        this.onTranslateError?.(err.message || '弹幕翻译不可用');
-      }
+      if (controller.signal.aborted) return;
+      this.nextCheckMs = performance.now() + 5000;
+      this.onTranslateError?.(err);
     } finally {
-      this.activeAbortControllers.delete(controller);
+      if (this.translationRequest === controller) this.translationRequest = null;
     }
-  }
-
-  async prefetchLookahead(currentTime) {
-    if (
-      !this.translateEnabled ||
-      this.videoEl.paused ||
-      this.prefetchAbortController ||
-      this.pendingTranslateQueue.length > 0 ||
-      this.activeAbortControllers.size > 0
-    ) {
-      return;
-    }
-
-    const targets = [];
-    const targetKeys = [];
-    const limitSec = currentTime + PREFETCH_LOOKAHEAD_SEC;
-    for (let i = this.nextIndex; i < this.items.length && i < this.nextIndex + 80; i++) {
-      const item = this.items[i];
-      if (item.time > limitSec) break;
-      if (!item.text || !this.shouldTranslateItem(item.text, item.officialTranslated)) continue;
-      const key = normalizeCacheKey(item.text);
-      if (this.translationCache.has(key) || this.prefetchedKeys.has(key)) continue;
-      this.prefetchedKeys.add(key);
-      if (this.prefetchedKeys.size > MAX_CACHE_SIZE) {
-        const oldest = this.prefetchedKeys.values().next().value;
-        if (oldest !== undefined) this.prefetchedKeys.delete(oldest);
-      }
-      targets.push(item.text);
-      targetKeys.push(key);
-      if (targets.length >= PREFETCH_BATCH_MAX) break;
-    }
-
-    if (targets.length === 0) return;
-
-    const controller = new AbortController();
-    this.prefetchAbortController = controller;
-    try {
-      const res = await fetch('/api/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          texts: targets,
-          mode: 'danmaku',
-          targetLang: this.targetLang,
-        }),
-        signal: controller.signal,
-      });
-      if (!res.ok) {
-        for (const key of targetKeys) {
-          this.prefetchedKeys.delete(key);
-        }
-        return;
-      }
-      const json = await res.json();
-      if (!json.ok || !Array.isArray(json.translations)) {
-        for (const key of targetKeys) {
-          this.prefetchedKeys.delete(key);
-        }
-        return;
-      }
-      for (let i = 0; i < targets.length; i++) {
-        const translated = String(json.translations[i] || '').trim();
-        if (translated) {
-          this.setCachedTranslation(targets[i], translated);
-        }
-      }
-    } catch {
-      for (const key of targetKeys) {
-        this.prefetchedKeys.delete(key);
-      }
-    } finally {
-      if (this.prefetchAbortController === controller) {
-        this.prefetchAbortController = null;
-      }
-    }
-  }
-
-  morphEntryText(entry, translatedText) {
-    if (entry.removed || !entry.el.isConnected || entry.isTranslated) return;
-    entry.isTranslated = true;
-    entry.el.classList.add('danmaku-morph-out');
-
-    const timer = setTimeout(() => {
-      this.timers.delete(timer);
-      if (entry.removed || !entry.el.isConnected || !this.translateEnabled) return;
-
-      entry.el.textContent = translatedText;
-      entry.el.style.fontSize = `${entry.translatedFontSize}px`;
-      entry.el.classList.remove('danmaku-morph-out');
-      entry.el.classList.add('danmaku-translated', 'danmaku-morph-in');
-      entry.width = entry.el.offsetWidth || entry.width;
-      entry.reservedWidth = Math.max(entry.reservedWidth || 0, entry.width);
-      this.resolveLaneExpansionOverlap(entry);
-
-      const clearInTimer = setTimeout(() => {
-        this.timers.delete(clearInTimer);
-        entry.el.classList.remove('danmaku-morph-in');
-      }, 240);
-      this.timers.add(clearInTimer);
-    }, 110);
-    this.timers.add(timer);
   }
 
   destroy() {
     this.stopLoop();
     this.clearActive();
-    this.measureEl?.remove();
     this.resizeObserver?.disconnect();
     this.videoEl.removeEventListener('play', this.onPlay);
     this.videoEl.removeEventListener('pause', this.onPause);

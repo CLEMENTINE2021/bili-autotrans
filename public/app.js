@@ -296,7 +296,9 @@ async function translateTexts(texts, targetLang, mode = 'cover', { signal, sourc
     err.category = json.category || 'translate';
     throw err;
   }
-  updateTranslatorStatus(json.translator);
+  if (mode !== 'danmaku' || json.translator?.state !== lastTranslatorStatus?.state) {
+    updateTranslatorStatus(json.translator);
+  }
   return json.translations || [];
 }
 
@@ -370,14 +372,16 @@ elements.frameTranslateToggle.addEventListener('click', () => {
   frameTranslator.refresh();
 });
 
-const danmakuRenderer = new DanmakuRenderer(elements.danmakuLayer, elements.videoPlayer);
+const danmakuRenderer = new DanmakuRenderer(elements.danmakuLayer, elements.videoPlayer, {
+  translateTexts,
+  onTranslateError(err) {
+    if (err.code === 'MODEL_NOT_INSTALLED') updateTranslatorStatus({ state: 'not_installed' });
+  },
+});
 const popMenus = createPopMenus({ elements, t, getPlayback: () => state });
 const { closeHeaderPopMenus, isHeaderPopMenuOpen, renderQualityMenu, refreshHudMenus } = popMenus;
 // Created at boot, once the DOM wiring below has run.
 let playerHud = null;
-// Danmaku, titles and comments show only Bilibili's own translation (requested per site language);
-// nothing here is sent to the local translation model.
-danmakuRenderer.setTranslateEnabled(false);
 
 // ---------------------------------------------------------------------------
 // Formatting helpers
@@ -525,6 +529,7 @@ function announceTranslatorProblems(tr = lastTranslatorStatus) {
 function updateTranslatorStatus(tr) {
   if (!tr) return;
   lastTranslatorStatus = tr;
+  danmakuRenderer.setTranslateEnabled(!['not_installed', 'downloading', 'error'].includes(tr.state));
   announceTranslatorProblems(tr);
   if (Array.isArray(tr.languages) && tr.languages.length > 0) {
     state.targetLanguages = tr.languages;
@@ -1241,15 +1246,17 @@ function updateDanmakuControls(statusKey = '') {
 }
 
 async function loadVideoDanmaku(sessionId) {
+  const lang = state.siteLang;
+  const isCurrent = () => state.data?.sessionId === sessionId && state.siteLang === lang;
   danmakuRenderer.setItems([]);
   state.danmakuCount = 0;
   updateDanmakuControls('danmaku.loading');
   try {
     const res = await fetch(
-      `/api/danmaku?session=${encodeURIComponent(sessionId)}&lang=${encodeURIComponent(state.siteLang)}`
+      `/api/danmaku?session=${encodeURIComponent(sessionId)}&lang=${encodeURIComponent(lang)}`
     );
     const json = await res.json();
-    if (state.data?.sessionId !== sessionId) return;
+    if (!isCurrent()) return;
     if (!res.ok || !json.ok) {
       updateDanmakuControls('danmaku.loadFailed');
       return;
@@ -1258,6 +1265,7 @@ async function loadVideoDanmaku(sessionId) {
     danmakuRenderer.setItems(json.items || []);
     updateDanmakuControls('');
   } catch {
+    if (!isCurrent()) return;
     updateDanmakuControls('danmaku.loadFailed');
   }
 }

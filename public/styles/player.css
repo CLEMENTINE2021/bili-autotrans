@@ -454,11 +454,6 @@
   font-weight: 600;
 }
 
-.danmaku-morph-out {
-  opacity: 0.12 !important;
-  filter: blur(2px);
-}
-
 .danmaku-morph-in {
   animation: dm-reveal 0.24s ease-out;
 }
