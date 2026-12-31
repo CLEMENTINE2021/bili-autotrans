@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': 'Nabigo ang pagkuha',
   'player.parseHttpError': 'Error (HTTP {status})',
   'player.streamLoadFailed': 'Nabigo ang stream. Subukan muli o i-refresh ang visitor session.',
+  'player.audioDownloadFailed': 'Hindi ma-load ang bahagi ng audio. I-reload ang pahina o baguhin ang kalidad ng audio.',
+  'player.videoDownloadFailed': 'Hindi ma-load ang bahagi ng video. I-reload ang pahina o baguhin ang kalidad ng video.',
   'player.codecUnsupportedError': 'Hindi suportado ang codec. Lumipat sa AVC (H.264).',
   'player.playbackError': 'Error sa pag-play: {detail}',
   'player.playbackErrorDetail': 'Error sa pag-play',

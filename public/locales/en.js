@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': 'Extraction failed',
   'player.parseHttpError': 'Extraction failed (HTTP {status})',
   'player.streamLoadFailed': 'Failed to load video stream. Retry or refresh visitor fingerprint in Account.',
+  'player.audioDownloadFailed': 'Audio segment failed to load. Reload the page or change the audio quality.',
+  'player.videoDownloadFailed': 'Video segment failed to load. Reload the page or change the video quality.',
   'player.codecUnsupportedError': 'Selected codec is unsupported by your browser. Switch to AVC (H.264).',
   'player.playbackError': 'Playback failed: {detail} (try another codec or refresh visitor fingerprint in Account)',
   'player.playbackErrorDetail': 'Playback error',

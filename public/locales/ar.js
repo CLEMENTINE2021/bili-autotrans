@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': 'فشل التحليل',
   'player.parseHttpError': 'فشل التحليل (HTTP {status})',
   'player.streamLoadFailed': 'فشل تحميل البث. أعد المحاولة أو حدّث جلسة الزائر.',
+  'player.audioDownloadFailed': 'تعذر تحميل مقطع الصوت. أعد تحميل الصفحة أو غيّر جودة الصوت.',
+  'player.videoDownloadFailed': 'تعذر تحميل مقطع الفيديو. أعد تحميل الصفحة أو غيّر جودة الفيديو.',
   'player.codecUnsupportedError': 'الترميز غير مدعوم. بدّل إلى AVC (H.264).',
   'player.playbackError': 'خطأ في التشغيل: {detail}',
   'player.playbackErrorDetail': 'خطأ في التشغيل',

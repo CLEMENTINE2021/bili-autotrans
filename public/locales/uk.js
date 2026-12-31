@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': 'Помилка обробки',
   'player.parseHttpError': 'Помилка (HTTP {status})',
   'player.streamLoadFailed': 'Помилка завантаження потоку. Повторіть або оновіть сесію гостя.',
+  'player.audioDownloadFailed': 'Не вдалося завантажити фрагмент аудіо. Оновіть сторінку або змініть якість звуку.',
+  'player.videoDownloadFailed': 'Не вдалося завантажити фрагмент відео. Оновіть сторінку або змініть якість відео.',
   'player.codecUnsupportedError': 'Кодек не підтримується. Перемкніть на AVC (H.264).',
   'player.playbackError': 'Помилка відтворення: {detail}',
   'player.playbackErrorDetail': 'Помилка відтворення',

@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': 'แยกข้อมูลไม่สำเร็จ',
   'player.parseHttpError': 'แยกข้อมูลล้มเหลว (HTTP {status})',
   'player.streamLoadFailed': 'โหลดสตรีมไม่สำเร็จ ลองใหม่หรือรีเฟรชโทเคนผู้เยี่ยมชม',
+  'player.audioDownloadFailed': 'โหลดเสียงบางช่วงไม่สำเร็จ โปรดโหลดหน้าเว็บซ้ำหรือเปลี่ยนคุณภาพเสียง',
+  'player.videoDownloadFailed': 'โหลดวิดีโอบางช่วงไม่สำเร็จ โปรดโหลดหน้าเว็บซ้ำหรือเปลี่ยนคุณภาพวิดีโอ',
   'player.codecUnsupportedError': 'เบราว์เซอร์ไม่รองรับโคเดกนี้ กรุณาเปลี่ยนเป็น AVC (H.264)',
   'player.playbackError': 'เล่นไม่สำเร็จ: {detail}',
   'player.playbackErrorDetail': 'เกิดข้อผิดพลาดในการเล่น',

@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': '분석 실패',
   'player.parseHttpError': '분석 실패 (HTTP {status})',
   'player.streamLoadFailed': '스트림 로드 실패. 다시 시도하거나 방문자 지문을 새로고침하세요.',
+  'player.audioDownloadFailed': '오디오 구간을 불러오지 못했습니다. 페이지를 새로고침하거나 음질을 변경하세요.',
+  'player.videoDownloadFailed': '동영상 구간을 불러오지 못했습니다. 페이지를 새로고침하거나 화질을 변경하세요.',
   'player.codecUnsupportedError': '브라우저가 선택한 코덱을 지원하지 않습니다. AVC (H.264)로 전환하세요.',
   'player.playbackError': '재생 실패: {detail} (코덱을 변경하거나 방문자 지문을 새로고침하세요)',
   'player.playbackErrorDetail': '재생 오류 발생',

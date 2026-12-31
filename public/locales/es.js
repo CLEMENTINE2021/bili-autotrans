@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': 'Error al extraer',
   'player.parseHttpError': 'Error al extraer (HTTP {status})',
   'player.streamLoadFailed': 'Error de flujo. Reintenta o actualiza la sesión de visitante.',
+  'player.audioDownloadFailed': 'No se pudo cargar un segmento de audio. Recarga la página o cambia la calidad del audio.',
+  'player.videoDownloadFailed': 'No se pudo cargar un segmento de vídeo. Recarga la página o cambia la calidad del vídeo.',
   'player.codecUnsupportedError': 'Códec no compatible. Cambia a AVC (H.264).',
   'player.playbackError': 'Error de reproducción: {detail}',
   'player.playbackErrorDetail': 'Error de reproducción',

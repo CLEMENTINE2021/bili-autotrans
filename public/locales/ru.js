@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': 'Ошибка разбора',
   'player.parseHttpError': 'Ошибка (HTTP {status})',
   'player.streamLoadFailed': 'Не удалось загрузить поток. Повторите или обновите гостевой токен.',
+  'player.audioDownloadFailed': 'Не удалось загрузить фрагмент аудио. Обновите страницу или измените качество звука.',
+  'player.videoDownloadFailed': 'Не удалось загрузить фрагмент видео. Обновите страницу или измените качество видео.',
   'player.codecUnsupportedError': 'Кодек не поддерживается. Переключите на AVC (H.264).',
   'player.playbackError': 'Ошибка воспроизведения: {detail}',
   'player.playbackErrorDetail': 'Ошибка воспроизведения',

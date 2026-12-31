@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': 'Ekstraksi gagal',
   'player.parseHttpError': 'Gagal ekstraksi (HTTP {status})',
   'player.streamLoadFailed': 'Aliran gagal dimuat. Coba lagi atau muat ulang sesi tamu.',
+  'player.audioDownloadFailed': 'Segmen audio gagal dimuat. Muat ulang halaman atau ubah kualitas audio.',
+  'player.videoDownloadFailed': 'Segmen video gagal dimuat. Muat ulang halaman atau ubah kualitas video.',
   'player.codecUnsupportedError': 'Codec tidak didukung. Beralih ke AVC (H.264).',
   'player.playbackError': 'Kesalahan pemutaran: {detail}',
   'player.playbackErrorDetail': 'Kesalahan pemutaran',

@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': 'Extrahering misslyckades',
   'player.parseHttpError': 'Fel (HTTP {status})',
   'player.streamLoadFailed': 'Strömmen kunde inte laddas. Försök igen eller uppdatera gästsession.',
+  'player.audioDownloadFailed': 'Ett ljudsegment kunde inte läsas in. Ladda om sidan eller ändra ljudkvaliteten.',
+  'player.videoDownloadFailed': 'Ett videosegment kunde inte läsas in. Ladda om sidan eller ändra videokvaliteten.',
   'player.codecUnsupportedError': 'Kodeken stöds ej. Byt till AVC (H.264).',
   'player.playbackError': 'Uppspelningsfel: {detail}',
   'player.playbackErrorDetail': 'Uppspelningsfel',

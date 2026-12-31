@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': 'Trích xuất thất bại',
   'player.parseHttpError': 'Lỗi trích xuất (HTTP {status})',
   'player.streamLoadFailed': 'Lỗi tải luồng. Thử lại hoặc làm mới phiên khách.',
+  'player.audioDownloadFailed': 'Không tải được một đoạn âm thanh. Hãy tải lại trang hoặc đổi chất lượng âm thanh.',
+  'player.videoDownloadFailed': 'Không tải được một đoạn video. Hãy tải lại trang hoặc đổi chất lượng video.',
   'player.codecUnsupportedError': 'Trình duyệt không hỗ trợ codec này. Chuyển sang AVC (H.264).',
   'player.playbackError': 'Lỗi phát: {detail}',
   'player.playbackErrorDetail': 'Lỗi phát video',

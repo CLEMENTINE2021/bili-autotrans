@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': 'Ayrıştırma başarısız',
   'player.parseHttpError': 'Ayrıştırma hatası (HTTP {status})',
   'player.streamLoadFailed': 'Akış yüklenemedi. Tekrar deneyin veya ziyaretçi oturumunu yenileyin.',
+  'player.audioDownloadFailed': 'Ses bölümü yüklenemedi. Sayfayı yenileyin veya ses kalitesini değiştirin.',
+  'player.videoDownloadFailed': 'Video bölümü yüklenemedi. Sayfayı yenileyin veya video kalitesini değiştirin.',
   'player.codecUnsupportedError': 'Kodlayıcı desteklenmiyor. AVC (H.264) seçin.',
   'player.playbackError': 'Oynatma hatası: {detail}',
   'player.playbackErrorDetail': 'Oynatma hatası',

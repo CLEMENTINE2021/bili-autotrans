@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': 'Uitpakken mislukt',
   'player.parseHttpError': 'Fout (HTTP {status})',
   'player.streamLoadFailed': 'Stream mislukt. Probeer opnieuw of vernieuw bezoekerssessie.',
+  'player.audioDownloadFailed': 'Audiofragment laden mislukt. Vernieuw de pagina of wijzig de audiokwaliteit.',
+  'player.videoDownloadFailed': 'Videofragment laden mislukt. Vernieuw de pagina of wijzig de videokwaliteit.',
   'player.codecUnsupportedError': 'Codec niet ondersteund. Kies AVC (H.264).',
   'player.playbackError': 'Afspeelfout: {detail}',
   'player.playbackErrorDetail': 'Afspeelfout',

@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': 'Analiza nie powiodła się',
   'player.parseHttpError': 'Błąd analizy (HTTP {status})',
   'player.streamLoadFailed': 'Błąd ładowania strumienia. Spróbuj ponownie lub odśwież sesję gościa.',
+  'player.audioDownloadFailed': 'Nie udało się wczytać fragmentu dźwięku. Odśwież stronę lub zmień jakość dźwięku.',
+  'player.videoDownloadFailed': 'Nie udało się wczytać fragmentu wideo. Odśwież stronę lub zmień jakość wideo.',
   'player.codecUnsupportedError': 'Kodek nieobsługiwany. Przełącz na AVC (H.264).',
   'player.playbackError': 'Błąd odtwarzania: {detail}',
   'player.playbackErrorDetail': 'Błąd odtwarzania',

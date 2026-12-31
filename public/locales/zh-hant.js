@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': '解析失敗',
   'player.parseHttpError': '解析失敗 (HTTP {status})',
   'player.streamLoadFailed': '影片串流載入失敗，請重試或在「帳號設定」中重新整理訪客指紋',
+  'player.audioDownloadFailed': '音訊片段載入失敗，請重新整理頁面或切換音質。',
+  'player.videoDownloadFailed': '影片片段載入失敗，請重新整理頁面或切換畫質。',
   'player.codecUnsupportedError': '目前瀏覽器不支援所選編碼，請切換為 AVC (H.264) 畫質',
   'player.playbackError': '播放失敗: {detail}（可嘗試切換畫質編碼，或在「帳號設定」中重新整理訪客指紋）',
   'player.playbackErrorDetail': '播放發生錯誤',

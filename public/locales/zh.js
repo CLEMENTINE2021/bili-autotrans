@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': '解析失败',
   'player.parseHttpError': '解析失败 (HTTP {status})',
   'player.streamLoadFailed': '视频流加载失败，请重试或在「设置」中刷新游客指纹',
+  'player.audioDownloadFailed': '音频分段加载失败，请刷新页面或切换音质。',
+  'player.videoDownloadFailed': '视频分段加载失败，请刷新页面或切换画质。',
   'player.codecUnsupportedError': '当前浏览器不支持所选编码，请切换为 AVC (H.264) 画质',
   'player.playbackError': '播放失败: {detail}（可尝试切换画质编码，或在「设置」中刷新游客指纹）',
   'player.playbackErrorDetail': '播放发生错误',

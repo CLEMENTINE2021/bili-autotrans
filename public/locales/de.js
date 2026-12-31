@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': 'Analyse fehlgeschlagen',
   'player.parseHttpError': 'Analysefehler (HTTP {status})',
   'player.streamLoadFailed': 'Stream konnte nicht geladen werden. Erneut versuchen oder Besucher-ID aktualisieren.',
+  'player.audioDownloadFailed': 'Audiosegment konnte nicht geladen werden. Seite neu laden oder Audioqualität ändern.',
+  'player.videoDownloadFailed': 'Videosegment konnte nicht geladen werden. Seite neu laden oder Videoqualität ändern.',
   'player.codecUnsupportedError': 'Codec wird nicht unterstützt. Zu AVC (H.264) wechseln.',
   'player.playbackError': 'Wiedergabefehler: {detail}',
   'player.playbackErrorDetail': 'Wiedergabefehler',

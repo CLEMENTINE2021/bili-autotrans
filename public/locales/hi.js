@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': 'पार्स विफल',
   'player.parseHttpError': 'पार्स त्रुटि (HTTP {status})',
   'player.streamLoadFailed': 'वीडियो स्ट्रीम लोड नहीं हुई। पुनः प्रयास करें या विज़िटर सत्र ताज़ा करें।',
+  'player.audioDownloadFailed': 'ऑडियो का एक हिस्सा लोड नहीं हुआ। पेज फिर से लोड करें या ऑडियो की गुणवत्ता बदलें।',
+  'player.videoDownloadFailed': 'वीडियो का एक हिस्सा लोड नहीं हुआ। पेज फिर से लोड करें या वीडियो की गुणवत्ता बदलें।',
   'player.codecUnsupportedError': 'चयनित कोडेक समर्थित नहीं है। AVC (H.264) चुनें।',
   'player.playbackError': 'प्लेबैक त्रुटि: {detail}',
   'player.playbackErrorDetail': 'प्लेबैक त्रुटि',

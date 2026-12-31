@@ -994,6 +994,13 @@ function startPlayback(startTimeSeconds = 0, autoPlay = true) {
   });
   player.on(events.ERROR, (ev) => {
     hideOverlay();
+    const { request, response } = ev?.error?.data || {};
+    if (response && (request?.mediaType === 'audio' || request?.mediaType === 'video')) {
+      const message = request.mediaType === 'audio' ? 'player.audioDownloadFailed' : 'player.videoDownloadFailed';
+      const status = response.status >= 400 ? ` (HTTP ${response.status})` : '';
+      showError(t(message) + status);
+      return;
+    }
     const detail = ev?.error?.message || ev?.error || t('player.playbackErrorDetail');
     showError(t('player.playbackError', { detail }));
   });

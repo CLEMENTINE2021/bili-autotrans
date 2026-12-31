@@ -72,6 +72,8 @@ export default {
   'player.parseFailed': '解析に失敗しました',
   'player.parseHttpError': '解析エラー (HTTP {status})',
   'player.streamLoadFailed': '動画ストリームの読み込みに失敗しました。再試行するかビジター情報を更新してください。',
+  'player.audioDownloadFailed': '音声の一部を読み込めませんでした。ページを再読み込みするか、音質を変更してください。',
+  'player.videoDownloadFailed': '映像の一部を読み込めませんでした。ページを再読み込みするか、画質を変更してください。',
   'player.codecUnsupportedError': '選択したコーデックはこのブラウザで非対応です。AVC (H.264) に切り替えてください。',
   'player.playbackError': '再生エラー: {detail}（コーデックを変更するか、アカウント設定でビジター情報を更新してください）',
   'player.playbackErrorDetail': '再生中にエラーが発生しました',
