@@ -1,30 +1,30 @@
-/* ==========================================================================
-   Bili AutoTrans — visual language borrowed from portfolio-website:
-   pure black canvas, slow aurora, transparent cards with thin light borders,
-   mono type for titles/controls, tiled divider-separated action bars,
-   white "active" highlight with a small underline indicator.
-   ========================================================================== */
-
+/* Neutral surfaces for the page, cards and controls. Media overlays keep their own contrast. */
 :root {
-  --bg: #000000;
-  --bg-input: #12141c;
-  --bg-hover: rgba(255, 255, 255, 0.08);
-  --bg-soft: rgba(255, 255, 255, 0.04);
-  --active-bg: rgba(255, 255, 255, 0.7);
-  --active-fg: #0b0d14;
-
-  --border-subtle: rgba(255, 255, 255, 0.10);
-  --border-card: rgba(255, 255, 255, 0.16);
-  --border-focus: rgba(255, 255, 255, 0.7);
-
-  --text: #ffffff;
-  --text-2: #d8dee9;
-  --muted: #9aa5b8;
-  --danger: #f7768e;
-  --ok: #9ece6a;
+  color-scheme: dark;
+  --bg: #151515;
+  --card: #262626;
+  --card-hover: #303030;
+  --bg-input: #1c1c1c;
+  --bg-soft: rgba(255, 255, 255, 0.055);
+  --bg-hover: rgba(255, 255, 255, 0.11);
+  --active-bg: #ededed;
+  --active-fg: #191919;
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --border-card: rgba(255, 255, 255, 0.15);
+  --border-hover: rgba(255, 255, 255, 0.32);
+  --border-focus: #c9c9c9;
+  --text: #fafafa;
+  --text-2: #e2e2e2;
+  --muted: #b0b0b0;
+  --danger: #ff8c9d;
   --ok-rgb: 158, 206, 106;
-  --bad: #c75b67;
-  --bad-rgb: 199, 91, 103;
+  --bad-rgb: 245, 138, 148;
+  --warning: #ffb451;
+  --scrim: rgba(0, 0, 0, 0.72);
+  --shadow-panel: 0 2px 5px rgba(0, 0, 0, 0.13);
+  --shadow-pop: 0 12px 36px rgba(0, 0, 0, 0.5);
+  --ok: rgb(var(--ok-rgb));
+  --bad: rgb(var(--bad-rgb));
 
   --radius-card: 10px;
   --radius-sm: 4px;
@@ -35,6 +35,32 @@
 
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --font-mono: "SF Mono", "Fira Code", "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f1f1f1;
+  --card: #fff;
+  --card-hover: #f9f9f9;
+  --bg-input: #f6f6f6;
+  --bg-soft: rgba(0, 0, 0, 0.04);
+  --bg-hover: rgba(0, 0, 0, 0.08);
+  --active-bg: #272727;
+  --active-fg: #fff;
+  --border-subtle: rgba(0, 0, 0, 0.09);
+  --border-card: rgba(0, 0, 0, 0.14);
+  --border-hover: rgba(0, 0, 0, 0.3);
+  --border-focus: #484848;
+  --text: #191919;
+  --text-2: #353535;
+  --muted: #626262;
+  --danger: #b22445;
+  --ok-rgb: 31, 111, 58;
+  --bad-rgb: 168, 44, 60;
+  --warning: #915000;
+  --scrim: rgba(0, 0, 0, 0.38);
+  --shadow-panel: 0 2px 5px rgba(0, 0, 0, 0.04);
+  --shadow-pop: 0 12px 36px rgba(0, 0, 0, 0.16);
 }
 
 *,
@@ -70,7 +96,7 @@ textarea {
 
 code {
   font-family: var(--font-mono);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bg-soft);
   border: 1px solid var(--border-subtle);
   padding: 0 0.35em;
   border-radius: 3px;
@@ -83,9 +109,9 @@ code {
 
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: var(--radius-full); }
-::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.28); }
-* { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.2) transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-card); border-radius: var(--radius-full); }
+::-webkit-scrollbar-thumb:hover { background: var(--border-hover); }
+* { scrollbar-width: thin; scrollbar-color: var(--border-card) transparent; }
 
 button:focus-visible,
 a:focus-visible,
@@ -93,48 +119,6 @@ select:focus-visible,
 summary:focus-visible {
   outline: 2px solid var(--border-focus);
   outline-offset: 2px;
-}
-
-/* ---------- Aurora background (Bilibili pink / cyan, drifting slowly) ---------- */
-
-.aurora {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.aurora::before,
-.aurora::after {
-  content: '';
-  position: absolute;
-  inset: -25%;
-  will-change: transform;
-}
-
-.aurora::before {
-  background:
-    radial-gradient(ellipse 45% 40% at 22% 28%, rgba(251, 114, 153, 0.16), transparent 70%),
-    radial-gradient(ellipse 40% 45% at 78% 72%, rgba(0, 174, 236, 0.14), transparent 70%);
-  animation: aurora-a 38s ease-in-out infinite alternate;
-}
-
-.aurora::after {
-  background:
-    radial-gradient(ellipse 40% 38% at 72% 24%, rgba(79, 70, 160, 0.16), transparent 70%),
-    radial-gradient(ellipse 45% 40% at 26% 80%, rgba(20, 110, 130, 0.12), transparent 70%);
-  animation: aurora-b 52s ease-in-out infinite alternate;
-}
-
-@keyframes aurora-a {
-  from { transform: translate3d(-4%, -3%, 0) rotate(0deg) scale(1); }
-  to { transform: translate3d(5%, 4%, 0) rotate(8deg) scale(1.12); }
-}
-
-@keyframes aurora-b {
-  from { transform: translate3d(5%, 3%, 0) rotate(0deg) scale(1.08); }
-  to { transform: translate3d(-5%, -4%, 0) rotate(-10deg) scale(1); }
 }
 
 .app-layout {
@@ -156,8 +140,7 @@ summary:focus-visible {
   align-items: center;
   gap: 1.25rem;
   padding: 0 2rem;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: var(--card);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -182,7 +165,7 @@ summary:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: 8px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--bg-input);
   transition: border-color var(--fast);
 }
 
@@ -219,8 +202,8 @@ summary:focus-visible {
 }
 
 .search-bar .search-translate-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+  background: var(--bg-hover);
+  color: var(--text);
 }
 
 .header-actions {
@@ -245,24 +228,24 @@ summary:focus-visible {
 }
 
 .btn-primary {
-  background: #ffffff;
-  color: #000000;
+  background: var(--text);
+  color: var(--card);
   font-weight: 600;
 }
 
 .btn-primary:hover {
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--text-2);
 }
 
 .btn-secondary {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bg-soft);
   color: var(--text-2);
   border-color: var(--border-subtle);
 }
 
 .btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
+  background: var(--bg-hover);
+  color: var(--text);
 }
 
 .btn:disabled,
@@ -293,9 +276,9 @@ summary:focus-visible {
 }
 
 .header-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.35);
-  color: #fff;
+  background: var(--bg-hover);
+  border-color: var(--border-hover);
+  color: var(--text);
   transform: translateY(-1px);
 }
 
@@ -307,13 +290,13 @@ summary:focus-visible {
   font-size: 0.76rem;
   cursor: pointer;
   text-decoration: underline;
-  text-decoration-color: rgba(255, 255, 255, 0.25);
+  text-decoration-color: var(--border-hover);
   text-underline-offset: 3px;
 }
 
 .btn-link:hover {
-  color: #fff;
-  text-decoration-color: #fff;
+  color: var(--text);
+  text-decoration-color: var(--text);
 }
 
 .status-tag,
@@ -322,7 +305,7 @@ summary:focus-visible {
   font-size: 0.68rem;
   font-weight: 500;
   color: var(--text-2);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bg-soft);
   border: 1px solid var(--border-subtle);
   padding: 1px 7px;
   border-radius: var(--radius-sm);
@@ -331,7 +314,7 @@ summary:focus-visible {
 
 .status-tag.error {
   color: var(--danger);
-  border-color: rgba(247, 118, 142, 0.35);
+  border-color: rgba(var(--bad-rgb), 0.35);
 }
 
 .translator-status {
@@ -345,7 +328,7 @@ summary:focus-visible {
 }
 
 .translator-status.is-action:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--bg-hover);
 }
 
 .dot {
@@ -388,9 +371,10 @@ summary:focus-visible {
 
 .panel {
   position: relative;
-  border: 2px solid var(--border-card);
+  border: 1px solid var(--border-card);
   border-radius: var(--radius-card);
-  background: transparent;
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
   overflow: hidden;
 }
 
@@ -480,9 +464,9 @@ summary:focus-visible {
 .error-banner {
   margin: 12px 18px 0;
   padding: 8px 12px;
-  border: 1px solid rgba(247, 118, 142, 0.35);
+  border: 1px solid rgba(var(--bad-rgb), 0.35);
   border-radius: var(--radius-sm);
-  background: rgba(247, 118, 142, 0.08);
+  background: rgba(var(--bad-rgb), 0.08);
   color: var(--danger);
   font-family: var(--font-mono);
   font-size: 0.8rem;
@@ -525,9 +509,9 @@ summary:focus-visible {
 }
 
 .seg-tab:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.35);
-  color: #fff;
+  background: var(--bg-hover);
+  border-color: var(--border-hover);
+  color: var(--text);
   transform: translateY(-2px);
 }
 
@@ -602,6 +586,6 @@ summary:focus-visible {
 }
 
 .tiled-btn:hover:not(.active):not(:disabled) {
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
+  background: var(--bg-hover);
+  color: var(--text);
 }

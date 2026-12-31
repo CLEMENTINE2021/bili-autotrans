@@ -1,6 +1,7 @@
 /* Side list: pages / related (portfolio "subvideo list") */
 
 .side-list {
+  background: var(--card);
   position: relative;
   min-width: 0;
   display: flex;
@@ -33,17 +34,17 @@
   align-items: center;
   gap: 10px;
   padding: 8px 12px;
-  background: transparent;
+  background: var(--card);
   border: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--border-subtle);
   text-align: left;
   cursor: pointer;
   transition: all var(--fast);
 }
 
 .side-item:hover:not(.active) {
-  background: rgba(255, 255, 255, 0.12);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  background: var(--bg-hover);
+  box-shadow: inset 0 0 0 1px var(--border-hover);
 }
 
 .video-row .thumb {
@@ -113,7 +114,7 @@
   border-radius: 50%;
   object-fit: cover;
   border: 1px solid var(--border-card);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bg-soft);
 }
 
 .uploader-name {
@@ -151,7 +152,7 @@
 .body-divider {
   height: 1px;
   margin: 10px 0;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bg-hover);
 }
 
 .info-desc {
@@ -231,7 +232,8 @@ details:not([open]) > .summary-row > .summary-label-collapse {
   display: flex;
   flex-direction: column;
   padding: 14px;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--bg-hover) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 
@@ -259,7 +261,7 @@ details:not([open]) > .summary-row > .summary-label-collapse {
 }
 
 .bp-wire.is-bad {
-  stroke: rgba(255, 255, 255, 0.58);
+  stroke: var(--muted);
   stroke-opacity: 1;
   marker-end: url(#bpArrowBad);
 }
@@ -277,7 +279,7 @@ details:not([open]) > .summary-row > .summary-label-collapse {
 }
 
 .bp-arrow-head.is-bad {
-  stroke: rgba(255, 255, 255, 0.58);
+  stroke: var(--muted);
 }
 
 .lmt-flow-grid {
@@ -293,9 +295,8 @@ details:not([open]) > .summary-row > .summary-label-collapse {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: rgba(12, 14, 22, 0.88);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
   border: 1px solid var(--border-card);
   border-radius: var(--radius-card);
   overflow: hidden;
@@ -453,7 +454,7 @@ details:not([open]) > .summary-row > .summary-label-collapse {
 }
 
 .bp-toggle-row.is-checked .bp-toggle-label {
-  color: #fff;
+  color: var(--text);
 }
 
 .bp-toggle-box {
@@ -515,7 +516,7 @@ details:not([open]) > .summary-row > .summary-label-collapse {
   right: 0;
   bottom: 0;
   height: 2px;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--bg-hover);
   overflow: hidden;
 }
 
@@ -581,8 +582,8 @@ details:not([open]) > .summary-row > .summary-label-collapse {
 }
 
 .subtitle-timeline-row.active {
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 2px 0 0 #fff;
+  background: var(--bg-hover);
+  box-shadow: inset 2px 0 0 var(--text);
 }
 
 .subtitle-timeline-row {
@@ -592,9 +593,9 @@ details:not([open]) > .summary-row > .summary-label-collapse {
   gap: 10px;
   align-items: start;
   padding: 7px 12px;
-  background: transparent;
+  background: var(--card);
   border: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--border-subtle);
   text-align: left;
   cursor: pointer;
   transition: background var(--fast);
@@ -605,7 +606,7 @@ details:not([open]) > .summary-row > .summary-label-collapse {
 }
 
 .subtitle-timeline-row:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bg-hover);
 }
 
 .subtitle-timeline-time {
@@ -625,7 +626,7 @@ details:not([open]) > .summary-row > .summary-label-collapse {
 
 .subtitle-timeline-tr {
   font-size: 0.88rem;
-  color: #fff;
+  color: var(--text);
 }
 
 .subtitle-timeline-orig {

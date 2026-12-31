@@ -31,7 +31,7 @@
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: rgba(0, 0, 0, 0.85);
+  background: var(--scrim);
 }
 
 .modal-dialog {
@@ -40,10 +40,10 @@
   max-height: 90vh;
   display: flex;
   flex-direction: column;
-  background: #0f111a;
+  background: var(--card);
   border: 1px solid var(--border-card);
   border-radius: var(--radius-card);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.95);
+  box-shadow: var(--shadow-pop);
   overflow: hidden;
 }
 
@@ -80,7 +80,7 @@
 }
 
 .modal-close-btn:hover {
-  color: #fff;
+  color: var(--text);
 }
 
 .icon-btn {

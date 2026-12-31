@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bili AutoTrans</title>
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/styles/base.css" />
   <link rel="stylesheet" href="/styles/home.css" />
   <link rel="stylesheet" href="/styles/player.css" />
@@ -15,8 +16,6 @@
   <link rel="stylesheet" href="/styles/responsive.css" />
 </head>
 <body>
-  <div class="aurora" aria-hidden="true"></div>
-
   <div class="app-layout">
     <header class="app-header">
       <button id="brandHomeBtn" type="button" class="brand-title" title="返回首页推荐" data-i18n-title="header.brandTitle">Bili AutoTrans</button>
@@ -57,6 +56,14 @@
           >其他设置</button>
           <div id="otherSettingsPop" class="hud-pop hud-pop-down other-settings-pop">
             <div class="hud-page" data-hud-page="main">
+              <form id="themePicker" class="hud-pop-section">
+                <div class="hud-pop-label" id="themeLabel" data-i18n="theme.label">外观</div>
+                <div class="theme-options" role="radiogroup" aria-labelledby="themeLabel">
+                  <label><input type="radio" name="theme" value="system" checked /><span data-i18n="theme.system">跟随系统</span></label>
+                  <label><input type="radio" name="theme" value="light" /><span data-i18n="theme.light">浅色</span></label>
+                  <label><input type="radio" name="theme" value="dark" /><span data-i18n="theme.dark">深色</span></label>
+                </div>
+              </form>
               <div class="hud-pop-section">
                 <button type="button" class="hud-opt hud-opt-nav" data-hud-goto="cover">
                   <span data-i18n="coverTr.title">封面设置</span><span class="hud-opt-hint" id="coverSettingsHint"></span>

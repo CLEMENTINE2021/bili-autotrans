@@ -40,7 +40,6 @@
   color: var(--text);
   font-family: var(--font-mono);
   font-size: 0.8rem;
-  color-scheme: dark;
 }
 
 .feed-field-input:focus-visible {
@@ -71,7 +70,7 @@
   padding: 12px 14px;
   border: 1px solid var(--border-card);
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--card);
 }
 
 .auth-profile-avatar {
@@ -101,7 +100,7 @@
 }
 
 .auth-vip-tag {
-  color: #fb7299;
+  color: var(--danger);
   border-color: rgba(251, 114, 153, 0.4);
   background: rgba(251, 114, 153, 0.12);
 }
@@ -182,7 +181,7 @@
   padding: 10px 12px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--card);
 }
 
 .model-recommend.hidden {
@@ -192,7 +191,7 @@
 .model-recommend-text {
   font-size: 0.84rem;
   line-height: 1.5;
-  color: var(--text-1, #e8eaf0);
+  color: var(--text);
 }
 
 .model-recommend .btn {
@@ -204,7 +203,7 @@
   flex-direction: column;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--card);
 }
 
 .model-row {
@@ -258,7 +257,7 @@
   grid-column: 1 / -1;
   height: 3px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--border-subtle);
   overflow: hidden;
 }
 
@@ -287,7 +286,7 @@
   padding: 12px 14px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--card);
 }
 
 .auth-method-head {
@@ -438,7 +437,7 @@
 }
 
 .auth-func-heading {
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--bg-soft);
 }
 
 .auth-func-list {

@@ -1,9 +1,34 @@
 /* ---------- Home: video grid ---------- */
 
+.home-view > .panel {
+  background: none;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.home-view .panel-bar,
+.video-card,
+.home-view .tiled-actions {
+  background: var(--card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-panel);
+}
+
+.home-view .panel-bar {
+  margin-bottom: 14px;
+}
+
+.home-view .tiled-actions {
+  margin-top: 14px;
+  overflow: hidden;
+}
+
 .video-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 0;
+  gap: 14px;
 }
 
 .video-card {
@@ -11,18 +36,15 @@
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-  padding: 14px;
-  background: transparent;
-  border: none;
-  /* Hairlines on the right and bottom edges separate the cards without painting them black. */
-  box-shadow: inset -1px 0 0 var(--border-subtle), inset 0 -1px 0 var(--border-subtle);
+  padding: 12px;
   text-align: left;
   cursor: pointer;
-  transition: background var(--fast);
+  transition: background var(--fast), border-color var(--fast);
 }
 
 .video-card:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--card-hover);
+  border-color: var(--border-hover);
 }
 
 .thumb {
@@ -30,7 +52,7 @@
   aspect-ratio: 16 / 9;
   border-radius: var(--radius-sm);
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bg-soft);
   border: 1px solid var(--border-subtle);
 }
 
@@ -61,6 +83,12 @@
   min-width: 0;
 }
 
+.video-card .video-card-body {
+  flex: 1;
+  width: 100%;
+  justify-content: space-between;
+}
+
 .video-card-title {
   font-size: 0.9rem;
   font-weight: 600;
@@ -75,7 +103,7 @@
 
 .video-card:hover .video-card-title,
 .video-row:hover .video-card-title {
-  color: #fff;
+  color: var(--text);
 }
 
 .video-card-meta {
@@ -89,7 +117,8 @@
 
 .skeleton {
   aspect-ratio: 4 / 3.3;
-  background: linear-gradient(90deg, #000 25%, #0d0f15 50%, #000 75%);
+  border-radius: var(--radius-card);
+  background: linear-gradient(90deg, var(--card) 25%, var(--card-hover) 50%, var(--card) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.2s infinite;
 }

@@ -16,8 +16,8 @@
   top: -15%;
   width: 120%;
   height: 130%;
-  filter: blur(70px) saturate(1.5);
-  opacity: 0.5;
+  filter: blur(70px) grayscale(1);
+  opacity: 0.16;
   -webkit-mask-image: radial-gradient(ellipse at center, #000 35%, transparent 72%);
   mask-image: radial-gradient(ellipse at center, #000 35%, transparent 72%);
   pointer-events: none;
@@ -65,7 +65,7 @@
   background: rgba(0, 0, 0, 0.6);
   font-family: var(--font-mono);
   font-size: 0.76rem;
-  color: var(--text-2);
+  color: #eee;
   pointer-events: none;
 }
 
@@ -168,25 +168,25 @@
   padding: 3px 9px;
   border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   font-family: var(--font-mono);
   font-size: 0.74rem;
   font-weight: 500;
-  color: var(--text-2);
+  color: #eee;
   cursor: pointer;
   transition: all var(--fast);
 }
 
 .hud-btn:hover {
   background: rgba(255, 255, 255, 0.12);
-  border-color: var(--border-card);
+  border-color: rgba(255, 255, 255, 0.35);
   color: #fff;
 }
 
 .hud-btn.active {
-  background: var(--active-bg);
-  border-color: var(--active-bg);
-  color: var(--active-fg);
+  background: #ededed;
+  border-color: #ededed;
+  color: #191919;
   font-weight: 600;
 }
 
@@ -215,7 +215,7 @@
 .hud-time {
   font-family: var(--font-mono);
   font-size: 0.74rem;
-  color: var(--muted);
+  color: #ddd;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -225,13 +225,13 @@
   align-items: center;
   gap: 10px;
   padding: 9px 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .volume-slider {
   flex: 1;
   height: 4px;
-  accent-color: #fff;
+  accent-color: var(--text);
   cursor: pointer;
 }
 
@@ -246,9 +246,9 @@
 }
 
 .header-pop-menu.open > .header-btn {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.35);
-  color: #fff;
+  background: var(--bg-hover);
+  border-color: var(--border-hover);
+  color: var(--text);
 }
 
 .header-pop-menu.open > .hud-pop {
@@ -289,7 +289,7 @@
 
 .hud-menu.open > .hud-menu-trigger:not(.active) {
   background: rgba(255, 255, 255, 0.14);
-  border-color: var(--border-card);
+  border-color: rgba(255, 255, 255, 0.35);
   color: #fff;
 }
 
@@ -304,12 +304,11 @@
   max-width: 300px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: rgba(15, 17, 26, 0.94);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--card);
+  color: var(--text);
   border: 1px solid var(--border-card);
   border-radius: var(--radius-card);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.8);
+  box-shadow: var(--shadow-pop);
 }
 
 .hud-pop-wide {
@@ -347,7 +346,7 @@
   padding: 7px 12px;
   background: transparent;
   border: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid var(--border-subtle);
   text-align: left;
   font-family: var(--font-mono);
   font-size: 0.76rem;
@@ -365,8 +364,8 @@
 }
 
 .hud-opt:hover:not(.active):not(:disabled) {
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
+  background: var(--bg-hover);
+  color: var(--text);
 }
 
 .hud-opt.active {
@@ -404,7 +403,7 @@
 }
 
 .hud-opt-back {
-  color: #fff;
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -415,7 +414,7 @@
 .hud-opt-list.inline .hud-opt {
   flex: 1;
   text-align: center;
-  border-left: 1px solid rgba(255, 255, 255, 0.06);
+  border-left: 1px solid var(--border-subtle);
 }
 
 .hud-opt-list.inline .hud-opt:first-child {
@@ -543,10 +542,9 @@
   padding: 6px 10px;
   border: 2px solid rgba(255, 167, 51, 0.35);
   border-radius: var(--radius-sm);
-  background: rgba(8, 8, 8, 0.45);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  color: #ffa733;
+  background: var(--card);
+  box-shadow: var(--shadow-pop);
+  color: var(--warning);
   font-family: var(--font-mono);
   font-size: 0.76rem;
   line-height: 1.45;
@@ -565,8 +563,7 @@ button.system-notice:hover {
 
 .system-notice.is-error {
   border-color: rgba(200, 70, 80, 0.55);
-  background: rgba(110, 34, 41, 0.4);
-  color: #f3c4c8;
+  color: var(--danger);
 }
 
 /* ---------- Other settings menu ---------- */
@@ -580,7 +577,46 @@ button.system-notice:hover {
   text-align: start;
 }
 
-.other-settings-title {
-  color: #fff;
-  font-weight: 700;
+.theme-options {
+  display: flex;
+  margin: 0 10px 10px;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 7px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border-subtle);
+  font: 500 0.76rem/1.4 var(--font-mono);
+}
+
+.theme-options label {
+  flex: 1 0 auto;
+  position: relative;
+  cursor: pointer;
+  text-align: center;
+}
+
+.theme-options input {
+  position: absolute;
+  opacity: 0;
+}
+
+.theme-options span {
+  display: block;
+  padding: 5px 7px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+}
+
+.theme-options label:hover span {
+  background: var(--bg-hover);
+}
+
+.theme-options input:checked + span {
+  color: var(--active-fg);
+  background: var(--active-bg);
+}
+
+.theme-options input:focus-visible + span {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 1px;
 }
