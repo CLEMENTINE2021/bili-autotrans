@@ -13,7 +13,7 @@ The **Windows installer is about 60 MB**. The player opens in your browser. You 
 
 ## Get started
 
-1. [Download for Windows, macOS or Linux](../../releases/latest). For **translation on pause**, sign in to GitHub and open [development builds](https://github.com/CLEMENTINE2021/bili-autotrans/actions/workflows/release.yml?query=branch%3Amain+is%3Asuccess). Choose the latest successful run and download your package under **Artifacts**.
+1. [Download the latest release for Windows, macOS or Linux](https://github.com/CLEMENTINE2021/bili-autotrans/releases/latest).
 2. Open the app and choose your language in the top bar.
 3. Open **Models** and select **Install all**, or choose individual models. Under **Other settings**, you can adjust thumbnail translation and turn translation on pause on or off.
 

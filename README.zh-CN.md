@@ -13,7 +13,7 @@
 
 ## 开始使用
 
-1. [下载 Windows、macOS 或 Linux 版](../../releases/latest)。要用**暂停画面翻译**，请登录 GitHub，打开[开发版列表](https://github.com/CLEMENTINE2021/bili-autotrans/actions/workflows/release.yml?query=branch%3Amain+is%3Asuccess)，选择最近一次成功的构建，在 **Artifacts** 下载。
+1. [下载 Windows、macOS 或 Linux 最新正式版](https://github.com/CLEMENTINE2021/bili-autotrans/releases/latest)。
 2. 打开应用，在顶部选择目标语言。
 3. 在「模型」里按需安装，或点「全部安装」。在「其他设置」里可以选择封面翻译方式，也可以开关「暂停时翻译画面」。
 
