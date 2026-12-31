@@ -14,7 +14,7 @@ export default {
   'common.unsupportedSuffix': ' (Unsupported)',
 
   'header.brandTitle': 'Back to Home Feed',
-  'header.searchPlaceholder': 'Search videos, or paste BV / av ID or link',
+  'header.searchPlaceholder': 'Search videos, IDs or links',
   'header.searchAriaLabel': 'Search videos or enter video URL',
   'header.searchButton': 'Search',
   'header.langBtnTitle': 'Switch UI & translation language (Bilibili official localization first, local model for the rest)',
@@ -415,8 +415,6 @@ export default {
   'models.installingAll': 'Installing all models one by one, {count} left',
   'models.allInstalled': 'All models are installed.',
   'models.readOnly': 'Models are managed on the computer running the app; here you can only view them.',
-  'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': 'Translate to Chinese',
-  'header.searchTranslating': '…',
   'header.searchTranslateFailed': 'Translation failed: {error}',
 };

@@ -83,6 +83,7 @@ const elements = {
   authFuncSubtitleBtn: $('authFuncSubtitleBtn'),
   siteLangMenu: $('siteLangMenu'),
   siteLangBtn: $('siteLangBtn'),
+  siteLangBtnText: $('siteLangBtnText'),
   siteLangList: $('siteLangList'),
   siteLangSelect: $('siteLangSelect'),
   headerPopMenus: document.querySelectorAll('.header-pop-menu'),
@@ -430,9 +431,10 @@ function syncSiteLangMenu() {
   const selectedCode = elements.siteLangSelect?.value || state.siteLang;
   const activeItem = (state.targetLanguages || []).find((item) => item.code === selectedCode);
   if (elements.siteLangBtn) {
-    elements.siteLangBtn.textContent = activeItem
+    elements.siteLangBtnText.textContent = activeItem
       ? activeItem.nativeName || activeItem.label.split(' ')[0]
       : selectedCode;
+    elements.siteLangBtn.setAttribute('aria-label', `${t('header.langMenuLabel')} · ${elements.siteLangBtnText.textContent}`);
     elements.siteLangBtn.title = selectedCode === 'zh'
       ? t('header.langBtnZhTitle')
       : t('header.langBtnTitle');
@@ -557,6 +559,7 @@ function updateTranslatorStatus(tr) {
   } else {
     pill.textContent = '';
   }
+  pill.title = pill.textContent;
   pill.classList.toggle('hidden', !pill.textContent);
 }
 
@@ -1454,13 +1457,14 @@ for (const btn of elements.sideTabButtons) {
 }
 
 // Turns what was typed into Chinese so a search matches Bilibili's Chinese titles; the user then presses Search.
-let searchTranslating = false;
 elements.searchTranslateBtn.addEventListener('click', async () => {
   const text = elements.searchInput.value.trim();
-  if (!text || searchTranslating || isVideoInput(text)) return;
-  searchTranslating = true;
+  if (!text || isVideoInput(text)) {
+    elements.searchInput.focus();
+    return;
+  }
   elements.searchTranslateBtn.disabled = true;
-  elements.searchTranslateBtn.textContent = t('header.searchTranslating');
+  elements.searchTranslateBtn.setAttribute('aria-busy', 'true');
   try {
     const [translated] = await translateTexts([text], 'zh', 'subtitle');
     const out = String(translated || '').trim();
@@ -1482,9 +1486,8 @@ elements.searchTranslateBtn.addEventListener('click', async () => {
       });
     }
   } finally {
-    searchTranslating = false;
     elements.searchTranslateBtn.disabled = false;
-    elements.searchTranslateBtn.textContent = t('header.searchTranslate');
+    elements.searchTranslateBtn.removeAttribute('aria-busy');
     elements.searchInput.focus();
   }
 });

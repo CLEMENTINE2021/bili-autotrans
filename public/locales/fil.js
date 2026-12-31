@@ -14,7 +14,7 @@ export default {
   'common.unsupportedSuffix': ' (Hindi suportado)',
 
   'header.brandTitle': 'Bumalik sa Home',
-  'header.searchPlaceholder': 'Maghanap ng video o i-paste ang BV / av ID o link',
+  'header.searchPlaceholder': 'Video, ID o link',
   'header.searchAriaLabel': 'Maghanap ng video o maglagay ng link',
   'header.searchButton': 'Hanapin',
   'header.langBtnTitle': 'Palitan ang wika ng UI at pagsasalin',
@@ -415,8 +415,6 @@ export default {
   'models.installingAll': 'Ini-install ang lahat ng model isa-isa, {count} pa',
   'models.allInstalled': 'Naka-install na ang lahat ng model.',
   'models.readOnly': 'Pinamamahalaan ang mga model sa computer na nagpapatakbo ng app; dito ay matitingnan mo lang sila.',
-  'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': 'Isalin sa Chinese',
-  'header.searchTranslating': '…',
   'header.searchTranslateFailed': 'Nabigo ang pagsasalin: {error}',
 };

@@ -14,7 +14,7 @@ export default {
   'common.unsupportedSuffix': ' (ไม่รองรับ)',
 
   'header.brandTitle': 'กลับหน้าแรก',
-  'header.searchPlaceholder': 'ค้นหาวิดีโอ หรือวาง BV / av ID หรือลิงก์',
+  'header.searchPlaceholder': 'ค้นหาวิดีโอหรือวางลิงก์',
   'header.searchAriaLabel': 'ค้นหาวิดีโอหรือใส่ลิงก์',
   'header.searchButton': 'ค้นหา',
   'header.langBtnTitle': 'สลับภาษาของหน้าเว็บและการแปล',
@@ -415,8 +415,6 @@ export default {
   'models.installingAll': 'กำลังติดตั้งโมเดลทั้งหมดทีละรายการ เหลืออีก {count} รายการ',
   'models.allInstalled': 'ติดตั้งโมเดลครบทั้งหมดแล้ว',
   'models.readOnly': 'โมเดลจัดการบนคอมพิวเตอร์ที่รันแอปนี้ ที่นี่ดูได้อย่างเดียว',
-  'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': 'แปลเป็นภาษาจีน',
-  'header.searchTranslating': '…',
   'header.searchTranslateFailed': 'แปลไม่สำเร็จ: {error}',
 };

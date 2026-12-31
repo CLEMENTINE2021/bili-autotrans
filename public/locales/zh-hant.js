@@ -14,7 +14,7 @@ export default {
   'common.unsupportedSuffix': '（不支援）',
 
   'header.brandTitle': '返回首頁推薦',
-  'header.searchPlaceholder': '搜尋影片，或貼上 BV / av 號、影片連結',
+  'header.searchPlaceholder': '搜尋影片、BV 號或連結',
   'header.searchAriaLabel': '搜尋影片或輸入影片連結',
   'header.searchButton': '搜尋',
   'header.langBtnTitle': '優先使用 B 站官方多語言介面，未覆蓋的內容由本地 Index-Translate-2B 補翻',
@@ -415,8 +415,6 @@ export default {
   'models.installingAll': '正在依序安裝全部模型，剩餘 {count} 個',
   'models.allInstalled': '已安裝全部模型。',
   'models.readOnly': '模型由執行本軟體的電腦管理，這裡只能檢視。',
-  'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': '翻譯成中文',
-  'header.searchTranslating': '…',
   'header.searchTranslateFailed': '翻譯失敗：{error}',
 };

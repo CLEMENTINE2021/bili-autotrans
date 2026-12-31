@@ -14,7 +14,7 @@ export default {
   'common.unsupportedSuffix': ' (Niet ondersteund)',
 
   'header.brandTitle': 'Terug naar startpagina',
-  'header.searchPlaceholder': 'Zoek video’s of plak BV-/av-ID of link',
+  'header.searchPlaceholder': 'Zoek video’s of plak link',
   'header.searchAriaLabel': 'Video’s zoeken of link invoeren',
   'header.searchButton': 'Zoeken',
   'header.langBtnTitle': 'Interface- en vertaaltaal wijzigen',
@@ -415,8 +415,6 @@ export default {
   'models.installingAll': 'Alle modellen worden een voor een geïnstalleerd, nog {count}',
   'models.allInstalled': 'Alle modellen zijn geïnstalleerd.',
   'models.readOnly': 'De modellen worden beheerd op de computer waarop de app draait; hier kun je ze alleen bekijken.',
-  'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': 'Vertalen naar het Chinees',
-  'header.searchTranslating': '…',
   'header.searchTranslateFailed': 'Vertalen mislukt: {error}',
 };

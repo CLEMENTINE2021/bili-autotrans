@@ -14,7 +14,7 @@ export default {
   'common.unsupportedSuffix': ' (Không hỗ trợ)',
 
   'header.brandTitle': 'Về trang chủ',
-  'header.searchPlaceholder': 'Tìm video, hoặc dán BV / av ID hay liên kết',
+  'header.searchPlaceholder': 'Tìm video hoặc dán link',
   'header.searchAriaLabel': 'Tìm video hoặc nhập liên kết',
   'header.searchButton': 'Tìm kiếm',
   'header.langBtnTitle': 'Đổi ngôn ngữ giao diện và dịch thuật',
@@ -415,8 +415,6 @@ export default {
   'models.installingAll': 'Đang lần lượt cài tất cả mô hình, còn {count}',
   'models.allInstalled': 'Đã cài đặt tất cả mô hình.',
   'models.readOnly': 'Mô hình được quản lý trên máy tính chạy ứng dụng; ở đây chỉ xem được.',
-  'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': 'Dịch sang tiếng Trung',
-  'header.searchTranslating': '…',
   'header.searchTranslateFailed': 'Dịch thất bại: {error}',
 };

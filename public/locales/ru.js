@@ -14,7 +14,7 @@ export default {
   'common.unsupportedSuffix': ' (Не поддерж.)',
 
   'header.brandTitle': 'На главную',
-  'header.searchPlaceholder': 'Поиск видео, BV/av ID или ссылка',
+  'header.searchPlaceholder': 'Поиск видео или ссылка',
   'header.searchAriaLabel': 'Поиск видео или ввод ссылки',
   'header.searchButton': 'Поиск',
   'header.langBtnTitle': 'Переключить язык интерфейса и перевода',
@@ -415,8 +415,6 @@ export default {
   'models.installingAll': 'Модели устанавливаются по очереди, осталось {count}',
   'models.allInstalled': 'Все модели установлены.',
   'models.readOnly': 'Моделями управляют на компьютере, где запущено приложение; здесь их можно только просматривать.',
-  'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': 'Перевести на китайский',
-  'header.searchTranslating': '…',
   'header.searchTranslateFailed': 'Не удалось перевести: {error}',
 };

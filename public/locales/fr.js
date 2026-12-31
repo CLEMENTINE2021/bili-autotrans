@@ -14,7 +14,7 @@ export default {
   'common.unsupportedSuffix': ' (Non pris en charge)',
 
   'header.brandTitle': 'Retour à l’accueil',
-  'header.searchPlaceholder': 'Rechercher ou coller un ID BV/av ou lien',
+  'header.searchPlaceholder': 'Chercher ou coller un lien',
   'header.searchAriaLabel': 'Rechercher des vidéos ou saisir un lien',
   'header.searchButton': 'Rechercher',
   'header.langBtnTitle': 'Changer la langue de l’interface et de traduction',
@@ -415,8 +415,6 @@ export default {
   'models.installingAll': 'Installation de tous les modèles l’un après l’autre, {count} restant(s)',
   'models.allInstalled': 'Tous les modèles sont installés.',
   'models.readOnly': 'Les modèles sont gérés sur l’ordinateur qui exécute l’application ; ici, vous pouvez seulement les consulter.',
-  'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': 'Traduire en chinois',
-  'header.searchTranslating': '…',
   'header.searchTranslateFailed': 'Échec de la traduction : {error}',
 };

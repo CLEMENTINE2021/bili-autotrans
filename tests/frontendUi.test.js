@@ -573,6 +573,20 @@ test('createSubtitleController keeps translation node and wires inactive when in
   }
 });
 
+test('header icon buttons keep their icons and accessible names when the language changes', async () => {
+  const html = await fs.readFile(path.resolve('public/index.html'), 'utf8');
+  const header = html.match(/<header class="app-header">([\s\S]*?)<\/header>/)[1];
+  for (const id of ['searchTranslateBtn', 'searchBtn', 'otherSettingsBtn', 'modelManagerBtn', 'siteLangBtn', 'accountBtn']) {
+    const button = header.match(new RegExp(`<button([^>]*id="${id}"[^>]*)>([\\s\\S]*?)</button>`));
+    assert.ok(button, id);
+    const [, attributes, body] = button;
+    // The i18n runtime replaces textContent on elements with data-i18n.
+    assert.doesNotMatch(attributes, /\bdata-i18n=/, id);
+    assert.match(body, /<svg [^>]*aria-hidden="true"/, id);
+    assert.match(attributes + body, /aria-label=|<span[^>]*>[^<]+<\/span>/, id);
+  }
+});
+
 test('Top header exposes Bilibili login button and auth modal without forbidden legacy identifiers', async () => {
   const html = await fs.readFile(path.resolve('public/index.html'), 'utf8');
   const css = await readStylesheets();
@@ -656,6 +670,7 @@ test('Top header exposes Bilibili login button and auth modal without forbidden 
   });
 
   assert.equal(els.accountBtnText.textContent, '小明');
+  assert.match(els.accountBtn.title, /小明/);
   assert.equal(els.authDot.classList.contains('ready'), true);
   assert.equal(els.accountAvatar.classList.contains('hidden'), false);
   assert.equal(state.siteLoggedIn, true);

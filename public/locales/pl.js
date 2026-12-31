@@ -14,7 +14,7 @@ export default {
   'common.unsupportedSuffix': ' (Nieobsługiwane)',
 
   'header.brandTitle': 'Wróć na stronę główną',
-  'header.searchPlaceholder': 'Szukaj filmów lub wklej ID BV / av lub link',
+  'header.searchPlaceholder': 'Szukaj lub wklej link',
   'header.searchAriaLabel': 'Szukaj filmów lub wpisz link',
   'header.searchButton': 'Szukaj',
   'header.langBtnTitle': 'Zmień język interfejsu i tłumaczenia',
@@ -415,8 +415,6 @@ export default {
   'models.installingAll': 'Instalowanie wszystkich modeli po kolei, pozostało {count}',
   'models.allInstalled': 'Wszystkie modele są zainstalowane.',
   'models.readOnly': 'Modelami zarządza się na komputerze, na którym działa aplikacja; tutaj możesz je tylko przeglądać.',
-  'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': 'Przetłumacz na chiński',
-  'header.searchTranslating': '…',
   'header.searchTranslateFailed': 'Tłumaczenie nie powiodło się: {error}',
 };

@@ -24,7 +24,7 @@
         <input
           id="searchInput"
           type="search"
-          placeholder="搜索视频，或粘贴 BV / av 号、视频链接"
+          placeholder="搜索视频、BV 号或链接"
           aria-label="搜索视频或输入视频链接"
           data-i18n-placeholder="header.searchPlaceholder"
           data-i18n-aria-label="header.searchAriaLabel"
@@ -33,14 +33,29 @@
         <button
           id="searchTranslateBtn"
           type="button"
-          class="btn search-translate-btn"
+          class="search-tool search-translate-btn"
           title="翻译成中文"
           aria-label="翻译成中文"
-          data-i18n="header.searchTranslate"
           data-i18n-title="header.searchTranslateTitle"
           data-i18n-aria-label="header.searchTranslateTitle"
-        >Trans</button>
-        <button id="searchBtn" type="submit" class="btn btn-primary" data-i18n="header.searchButton">搜索</button>
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 5h12M8 2v3M12 5c-1.2 5-4.7 9-9 11M5 8c1 2.6 3.2 5 6 6.5M12 21l4.5-11 4.5 11M13.5 17.5h6"/>
+          </svg>
+        </button>
+        <button
+          id="searchBtn"
+          type="submit"
+          class="search-tool"
+          title="搜索"
+          data-i18n-title="header.searchButton"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="7.5"/>
+            <path d="m16 16 5 5"/>
+          </svg>
+          <span class="sr-only" data-i18n="header.searchButton">搜索</span>
+        </button>
       </form>
 
       <div class="header-actions">
@@ -49,11 +64,20 @@
           <button
             id="otherSettingsBtn"
             type="button"
-            class="header-btn header-pop-trigger"
+            class="header-btn header-pop-trigger header-tool"
             aria-haspopup="true"
             aria-expanded="false"
-            data-i18n="settings.other"
-          >其他设置</button>
+            aria-controls="otherSettingsPop"
+            title="其他设置"
+            aria-label="其他设置"
+            data-i18n-title="settings.other"
+            data-i18n-aria-label="settings.other"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9.5 2.5h5l.6 2.4 1.8 1 2.4-.7 2.5 4.3-1.8 1.7v1.6l1.8 1.7-2.5 4.3-2.4-.7-1.8 1-.6 2.4h-5l-.6-2.4-1.8-1-2.4.7-2.5-4.3L4 12.8v-1.6L2.2 9.5l2.5-4.3 2.4.7 1.8-1z"/>
+              <circle cx="12" cy="12" r="3.5"/>
+            </svg>
+          </button>
           <div id="otherSettingsPop" class="hud-pop hud-pop-down other-settings-pop">
             <div class="hud-page" data-hud-page="main">
               <form id="themePicker" class="hud-pop-section">
@@ -93,19 +117,33 @@
         <button
           id="modelManagerBtn"
           type="button"
-          class="header-btn model-header-btn"
+          class="header-btn header-tool model-header-btn"
+          aria-describedby="translatorModelStatus"
           title="管理本地语音转文字和翻译模型"
           data-i18n-title="models.headerBtnTitle"
-        ><span id="modelManagerBtnText">模型</span></button>
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/>
+          </svg>
+          <span id="modelManagerBtnText" class="sr-only">模型</span>
+        </button>
         <div id="siteLangMenu" class="header-pop-menu">
           <button
             id="siteLangBtn"
             type="button"
-            class="header-btn header-pop-trigger header-lang-btn"
+            class="header-btn header-pop-trigger header-tool header-lang-btn"
             aria-haspopup="listbox"
             aria-expanded="false"
+            aria-controls="siteLangList"
             title="优先使用 B 站官方多语言接口，未覆盖的内容由本地 Index-Translate-2B 补翻"
-          >English</button>
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.5"/>
+              <ellipse cx="12" cy="12" rx="4.2" ry="9.5"/>
+              <path d="M2.5 12h19"/>
+            </svg>
+            <span id="siteLangBtnText">English</span>
+          </button>
           <div id="siteLangPop" class="hud-pop hud-pop-down">
             <div class="hud-pop-section">
               <div class="hud-pop-label" data-i18n="header.langMenuLabel">目标语言</div>
@@ -119,13 +157,17 @@
         <button
           id="accountBtn"
           type="button"
-          class="header-btn auth-header-btn"
+          class="header-btn header-tool auth-header-btn"
           title="B 站账号与会话设置"
           data-i18n-title="header.accountBtnTitle"
         >
           <img id="accountAvatar" class="auth-mini-avatar hidden" referrerpolicy="no-referrer" alt="" />
-          <span class="dot is-bad" id="authDot"></span>
-          <span id="accountBtnText">登录</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="8" r="3.8"/>
+            <path d="M4.5 20a7.5 6 0 0 1 15 0"/>
+          </svg>
+          <span class="dot" id="authDot" aria-hidden="true"></span>
+          <span id="accountBtnText" class="sr-only">登录</span>
         </button>
       </div>
     </header>

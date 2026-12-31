@@ -14,7 +14,7 @@ export default {
   'common.unsupportedSuffix': ' (असमर्थित)',
 
   'header.brandTitle': 'होम पर वापस जाएं',
-  'header.searchPlaceholder': 'वीडियो खोजें, या BV / av ID या लिंक पेस्ट करें',
+  'header.searchPlaceholder': 'वीडियो, आईडी या लिंक खोजें',
   'header.searchAriaLabel': 'वीडियो खोजें या लिंक दर्ज करें',
   'header.searchButton': 'खोजें',
   'header.langBtnTitle': 'इंटरफ़ेस और अनुवाद भाषा बदलें',
@@ -415,8 +415,6 @@ export default {
   'models.installingAll': 'सभी मॉडल एक-एक करके इंस्टॉल हो रहे हैं, {count} बाकी',
   'models.allInstalled': 'सभी मॉडल इंस्टॉल हैं।',
   'models.readOnly': 'मॉडल उस कंप्यूटर पर प्रबंधित होते हैं जिस पर ऐप चल रहा है; यहाँ आप उन्हें केवल देख सकते हैं।',
-  'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': 'चीनी में अनुवाद करें',
-  'header.searchTranslating': '…',
   'header.searchTranslateFailed': 'अनुवाद विफल: {error}',
 };

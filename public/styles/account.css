@@ -1,26 +1,36 @@
 /* ---------- Header account button & login modal ---------- */
 
-.auth-header-btn {
-  max-width: 170px;
+.header-actions .auth-header-btn {
+  border-radius: 50%;
+  background: var(--bg-soft);
+  margin-inline-start: 4px;
 }
 
-.auth-header-btn.is-logged-in {
-  border-color: rgba(var(--ok-rgb), 0.35);
+.auth-header-btn .dot {
+  display: none;
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 0;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--card);
+}
+
+.auth-header-btn.is-logged-in .dot {
+  display: block;
 }
 
 .auth-mini-avatar {
-  width: 18px;
-  height: 18px;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   object-fit: cover;
   flex-shrink: 0;
   background: var(--bg-input);
 }
 
-#accountBtnText {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.auth-mini-avatar:not(.hidden) + svg {
+  display: none;
 }
 
 .modal-backdrop {

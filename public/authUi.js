@@ -99,6 +99,9 @@ export function createAuthController({ elements, state, onAuthChanged, t = defau
       elements.accountBtnText.textContent = loggedIn
         ? uname || (auth?.source === 'env' ? t('header.envLoggedIn') : t('header.loggedIn'))
         : t('header.login');
+      if (elements.accountBtn) {
+        elements.accountBtn.title = `${elements.accountBtnText.textContent} · ${t('header.accountBtnTitle')}`;
+      }
     }
   }
 

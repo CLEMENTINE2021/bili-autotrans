@@ -14,7 +14,7 @@ export default {
   'common.unsupportedSuffix': ' (Non supportato)',
 
   'header.brandTitle': 'Torna alla home',
-  'header.searchPlaceholder': 'Cerca video o incolla ID BV/av o link',
+  'header.searchPlaceholder': 'Cerca video, ID o link',
   'header.searchAriaLabel': 'Cerca video o inserisci link',
   'header.searchButton': 'Cerca',
   'header.langBtnTitle': 'Cambia lingua interfaccia e traduzione',
@@ -415,8 +415,6 @@ export default {
   'models.installingAll': 'Installazione di tutti i modelli uno alla volta, ne mancano {count}',
   'models.allInstalled': 'Tutti i modelli sono installati.',
   'models.readOnly': 'I modelli si gestiscono sul computer che esegue l’app; qui puoi solo visualizzarli.',
-  'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': 'Traduci in cinese',
-  'header.searchTranslating': '…',
   'header.searchTranslateFailed': 'Traduzione non riuscita: {error}',
 };

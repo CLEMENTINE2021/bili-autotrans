@@ -14,7 +14,7 @@ export default {
   'common.unsupportedSuffix': ' (미지원)',
 
   'header.brandTitle': '홈 추천으로 돌아가기',
-  'header.searchPlaceholder': '동영상 검색 또는 BV / av 번호, 링크 붙여넣기',
+  'header.searchPlaceholder': '동영상 검색 또는 링크 입력',
   'header.searchAriaLabel': '동영상 검색 또는 링크 입력',
   'header.searchButton': '검색',
   'header.langBtnTitle': 'UI 및 번역 언어 전환 (Bilibili 공식 다국어 우선, 미번역 항목은 로컬 모델 사용)',
@@ -415,8 +415,6 @@ export default {
   'models.installingAll': '모든 모델을 하나씩 설치하는 중, {count}개 남음',
   'models.allInstalled': '모든 모델이 설치되었습니다.',
   'models.readOnly': '모델은 앱을 실행하는 컴퓨터에서 관리합니다. 여기서는 보기만 할 수 있습니다.',
-  'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': '중국어로 번역',
-  'header.searchTranslating': '…',
   'header.searchTranslateFailed': '번역 실패: {error}',
 };

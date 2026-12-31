@@ -14,7 +14,7 @@ export default {
   'common.unsupportedSuffix': ' (غير مدعوم)',
 
   'header.brandTitle': 'العودة للرئيسية',
-  'header.searchPlaceholder': 'ابحث عن فيديو أو الصق معرّف BV/av أو رابطًا',
+  'header.searchPlaceholder': 'بحث أو لصق رابط الفيديو',
   'header.searchAriaLabel': 'بحث عن فيديو أو إدخال رابط',
   'header.searchButton': 'بحث',
   'header.langBtnTitle': 'تبديل لغة الواجهة والترجمة',
@@ -415,8 +415,6 @@ export default {
   'models.installingAll': 'جارٍ تثبيت كل النماذج واحدًا تلو الآخر، بقي {count}',
   'models.allInstalled': 'كل النماذج مثبتة.',
   'models.readOnly': 'تُدار النماذج على الكمبيوتر الذي يشغّل التطبيق؛ هنا يمكنك عرضها فقط.',
-  'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': 'ترجمة إلى الصينية',
-  'header.searchTranslating': '…',
   'header.searchTranslateFailed': 'فشلت الترجمة: {error}',
 };

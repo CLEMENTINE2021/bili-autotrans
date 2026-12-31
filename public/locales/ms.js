@@ -14,7 +14,7 @@ export default {
   'common.unsupportedSuffix': ' (Tidak disokong)',
 
   'header.brandTitle': 'Kembali ke Laman Utama',
-  'header.searchPlaceholder': 'Cari video atau tampal ID BV/av atau pautan',
+  'header.searchPlaceholder': 'Cari video, ID atau pautan',
   'header.searchAriaLabel': 'Cari video atau masukkan pautan',
   'header.searchButton': 'Cari',
   'header.langBtnTitle': 'Tukar bahasa antara muka dan terjemahan',
@@ -415,8 +415,6 @@ export default {
   'models.installingAll': 'Memasang semua model satu demi satu, tinggal {count}',
   'models.allInstalled': 'Semua model telah dipasang.',
   'models.readOnly': 'Model diurus pada komputer yang menjalankan aplikasi; di sini anda hanya boleh melihatnya.',
-  'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': 'Terjemah ke bahasa Cina',
-  'header.searchTranslating': '…',
   'header.searchTranslateFailed': 'Terjemahan gagal: {error}',
 };

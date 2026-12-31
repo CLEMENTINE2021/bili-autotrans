@@ -14,7 +14,7 @@ export default {
   'common.unsupportedSuffix': ' (Stöds ej)',
 
   'header.brandTitle': 'Tillbaka till startsidan',
-  'header.searchPlaceholder': 'Sök videor, eller klistra in BV / av ID eller länk',
+  'header.searchPlaceholder': 'Sök eller klistra in länk',
   'header.searchAriaLabel': 'Sök videor eller ange länk',
   'header.searchButton': 'Sök',
   'header.langBtnTitle': 'Byt gränssnitts- och översättningsspråk',
@@ -415,8 +415,6 @@ export default {
   'models.installingAll': 'Installerar alla modeller en i taget, {count} kvar',
   'models.allInstalled': 'Alla modeller är installerade.',
   'models.readOnly': 'Modellerna hanteras på datorn som kör appen. Här kan du bara visa dem.',
-  'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': 'Översätt till kinesiska',
-  'header.searchTranslating': '…',
   'header.searchTranslateFailed': 'Översättningen misslyckades: {error}',
 };

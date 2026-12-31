@@ -61,6 +61,11 @@ export function createModelsController({ elements, t, onModelInstalled, onModels
     elements.modelManagerBtnText.textContent = downloading
       ? t('models.headerBtnProgress', { percent: downloading.download?.percent || 0 })
       : t('models.headerBtn');
+    if (downloading) {
+      elements.modelManagerBtn.dataset.progress = `${Math.round(downloading.download?.percent || 0)}%`;
+    } else {
+      delete elements.modelManagerBtn.dataset.progress;
+    }
   }
 
   function statusText(model) {

@@ -14,7 +14,7 @@ export default {
   'common.unsupportedSuffix': '（非対応）',
 
   'header.brandTitle': 'ホームに戻る',
-  'header.searchPlaceholder': '動画を検索、または BV / av 番号・URL を貼り付け',
+  'header.searchPlaceholder': '動画検索・ID・URL',
   'header.searchAriaLabel': '動画を検索または URL を入力',
   'header.searchButton': '検索',
   'header.langBtnTitle': '表示言語と翻訳先言語を切り替え（Bilibili 公式翻訳を優先し、未翻訳部分はローカルモデルで翻訳）',
@@ -415,8 +415,6 @@ export default {
   'models.installingAll': 'すべてのモデルを順番にインストール中、残り {count} 個',
   'models.allInstalled': 'すべてのモデルがインストール済みです。',
   'models.readOnly': 'モデルはアプリを実行しているコンピューターで管理されます。ここでは表示のみできます。',
-  'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': '中国語に翻訳',
-  'header.searchTranslating': '…',
   'header.searchTranslateFailed': '翻訳に失敗しました: {error}',
 };

@@ -6,9 +6,7 @@
     "subtitle.summaryAsrProgress",
     "subtitle.asrDocName",
     "auth.vipDefault",
-    "auth.qrHintApp",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "auth.qrHintApp"
   ],
   "de": [
     "app.titleHome",
@@ -35,9 +33,7 @@
     "lang.hi",
     "lang.fil",
     "subtitle.systemNoticeTag",
-    "feedTabs.name",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "feedTabs.name"
   ],
   "es": [
     "app.titleHome",
@@ -59,9 +55,7 @@
     "auth.vipDefault",
     "auth.qrHintApp",
     "lang.hi",
-    "lang.fil",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "lang.fil"
   ],
   "fil": [
     "app.titleHome",
@@ -124,9 +118,7 @@
     "lang.uk",
     "lang.fil",
     "models.category.gpu",
-    "feedTabs.keyword",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "feedTabs.keyword"
   ],
   "fr": [
     "app.titleHome",
@@ -152,9 +144,7 @@
     "auth.qrHintApp",
     "lang.hi",
     "lang.fil",
-    "feedTabs.source",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "feedTabs.source"
   ],
   "hi": [
     "app.titleHome",
@@ -164,9 +154,7 @@
     "subtitle.summaryAsrProgress",
     "subtitle.asrDocName",
     "auth.vipDefault",
-    "auth.qrHintApp",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "auth.qrHintApp"
   ],
   "id": [
     "app.titleHome",
@@ -188,9 +176,7 @@
     "lang.th",
     "lang.hi",
     "lang.fil",
-    "feedTabs.edit",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "feedTabs.edit"
   ],
   "it": [
     "app.titleHome",
@@ -214,26 +200,20 @@
     "subtitle.asrDocName",
     "auth.vipDefault",
     "auth.qrHintApp",
-    "lang.hi",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "lang.hi"
   ],
   "ja": [
     "app.titleHome",
     "app.titlePlayer",
     "subtitle.hudSizeHint",
-    "auth.qrHintApp",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "auth.qrHintApp"
   ],
   "ko": [
     "app.titleHome",
     "app.titlePlayer",
     "subtitle.hudSizeHint",
     "auth.vipDefault",
-    "auth.qrHintApp",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "auth.qrHintApp"
   ],
   "ms": [
     "app.titleHome",
@@ -255,9 +235,7 @@
     "auth.browserImport",
     "lang.th",
     "lang.hi",
-    "lang.fil",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "lang.fil"
   ],
   "nl": [
     "app.titleHome",
@@ -282,9 +260,7 @@
     "auth.modalManageTitle",
     "auth.vipDefault",
     "auth.qrHintApp",
-    "lang.hi",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "lang.hi"
   ],
   "pl": [
     "app.titleHome",
@@ -302,9 +278,7 @@
     "auth.vipDefault",
     "auth.qrHintApp",
     "lang.hi",
-    "subtitle.systemNoticeTag",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "subtitle.systemNoticeTag"
   ],
   "pt": [
     "app.titleHome",
@@ -330,9 +304,7 @@
     "auth.vipDefault",
     "auth.qrHintApp",
     "lang.hi",
-    "lang.fil",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "lang.fil"
   ],
   "ru": [
     "app.titleHome",
@@ -342,9 +314,7 @@
     "subtitle.summaryAsrProgress",
     "subtitle.asrDocName",
     "auth.vipDefault",
-    "auth.qrHintApp",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "auth.qrHintApp"
   ],
   "sv": [
     "app.titleHome",
@@ -367,9 +337,7 @@
     "auth.vipDefault",
     "auth.qrHintApp",
     "lang.hi",
-    "subtitle.systemNoticeTag",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "subtitle.systemNoticeTag"
   ],
   "th": [
     "app.titleHome",
@@ -379,9 +347,7 @@
     "subtitle.summaryAsrProgress",
     "subtitle.asrDocName",
     "auth.vipDefault",
-    "auth.qrHintApp",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "auth.qrHintApp"
   ],
   "tr": [
     "app.titleHome",
@@ -394,9 +360,7 @@
     "subtitle.summaryAsrProgress",
     "subtitle.asrDocName",
     "auth.vipDefault",
-    "auth.qrHintApp",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "auth.qrHintApp"
   ],
   "uk": [
     "app.titleHome",
@@ -406,9 +370,7 @@
     "subtitle.summaryAsrProgress",
     "subtitle.asrDocName",
     "auth.vipDefault",
-    "auth.qrHintApp",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "auth.qrHintApp"
   ],
   "vi": [
     "app.titleHome",
@@ -422,20 +384,14 @@
     "subtitle.summaryAsrProgress",
     "subtitle.asrDocName",
     "auth.vipDefault",
-    "auth.qrHintApp",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "auth.qrHintApp"
   ],
   "zh-hant": [
     "app.titleHome",
-    "app.titlePlayer",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "app.titlePlayer"
   ],
   "zh": [
     "app.titleHome",
-    "app.titlePlayer",
-    "header.searchTranslate",
-    "header.searchTranslating"
+    "app.titlePlayer"
   ]
 }

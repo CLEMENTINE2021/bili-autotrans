@@ -14,7 +14,7 @@ export default {
   'common.unsupportedSuffix': ' (Desteklenmiyor)',
 
   'header.brandTitle': 'Ana sayfaya dön',
-  'header.searchPlaceholder': 'Video ara veya BV / av ID ya da bağlantı yapıştır',
+  'header.searchPlaceholder': 'Video ara veya link gir',
   'header.searchAriaLabel': 'Video ara veya bağlantı gir',
   'header.searchButton': 'Ara',
   'header.langBtnTitle': 'Arayüz ve çeviri dilini değiştir',
@@ -415,8 +415,6 @@ export default {
   'models.installingAll': 'Tüm modeller sırayla kuruluyor, {count} kaldı',
   'models.allInstalled': 'Tüm modeller kurulu.',
   'models.readOnly': 'Modeller uygulamayı çalıştıran bilgisayarda yönetilir; burada yalnızca görüntüleyebilirsiniz.',
-  'header.searchTranslate': 'Trans',
   'header.searchTranslateTitle': 'Çinceye çevir',
-  'header.searchTranslating': '…',
   'header.searchTranslateFailed': 'Çeviri başarısız: {error}',
 };
