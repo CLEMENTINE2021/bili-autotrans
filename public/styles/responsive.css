@@ -43,6 +43,14 @@
 
   .header-actions { order: 3; }
 
+  /* In the wrapped header this is the first action, close to the viewport edge. */
+  #otherSettingsPop {
+    left: auto;
+    right: auto;
+    inset-inline-start: 0;
+    max-width: min(300px, calc(100vw - 2rem));
+  }
+
   .search-bar {
     order: 4;
     flex: 0 0 100%;

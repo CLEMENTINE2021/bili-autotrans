@@ -14,6 +14,8 @@ export const DET_STD = [0.229, 0.224, 0.225];
 export const REC_HEIGHT = 48;
 export const REC_MIN_WIDTH = 320;
 export const REC_MAX_WIDTH = 3200;
+// Keep enough detail for recognition while bounding each raw RGBA upload to 6.25 MiB.
+export const MAX_FRAME_SIDE = 1280;
 
 /** Size to resize an image to before detection: long side capped, both sides rounded to multiples of 32. */
 export function planDetResize(width, height, { maxSide = 960, minSide = 64 } = {}) {
@@ -349,7 +351,7 @@ export function parseDictText(text) {
  * so a title that the detector split over two lines is translated as one sentence.
  * @param {{text:string, box:{x0,y0,x1,y1}}[]} lines in reading order
  */
-export function groupLines(lines, { maxGapRatio = 0.9, heightTolerance = 0.45 } = {}) {
+export function groupLines(lines, { maxGapRatio = 0.9, heightTolerance = 0.45, joinWords = false } = {}) {
   const groups = [];
   for (const line of lines) {
     const h = line.box.y1 - line.box.y0;
@@ -376,6 +378,10 @@ export function groupLines(lines, { maxGapRatio = 0.9, heightTolerance = 0.45 } 
       x1: Math.max(...g.lines.map((l) => l.box.x1)),
       y1: Math.max(...g.lines.map((l) => l.box.y1)),
     };
-    return { box, lineCount: g.lines.length, text: g.lines.map((l) => l.text).join('') };
+    const text = g.lines.reduce((prev, line) => {
+      const space = joinWords && /[\p{Script=Latin}\d.,!?]$/u.test(prev) && /^[\p{Script=Latin}\d]/u.test(line.text);
+      return prev + (space ? ' ' : '') + line.text;
+    }, '');
+    return { box, lineCount: g.lines.length, text };
   });
 }

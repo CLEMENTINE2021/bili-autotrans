@@ -30,6 +30,7 @@ import {
 import { createFeedTabsUi } from './feedTabsUi.js';
 import { filterItems } from './feedTabs.js';
 import { createCoverOcr } from './coverOcr.js';
+import { createFrameOverlay, createFrameTranslator } from './frameTranslate.js';
 import {
   COVER_SETTINGS_KEY,
   createCoverTranslator,
@@ -122,6 +123,7 @@ const elements = {
   searchSummary: $('searchSummary'),
   clearSearchBtn: $('clearSearchBtn'),
   coverModeSelect: $('coverModeSelect'),
+  frameTranslateToggle: $('frameTranslateToggle'),
   searchOrderSelect: $('searchOrderSelect'),
   searchDurationSelect: $('searchDurationSelect'),
   feedError: $('feedError'),
@@ -151,7 +153,6 @@ const elements = {
   hudSpeedBtn: $('hudSpeedBtn'),
   hudQualityBtn: $('hudQualityBtn'),
   hudDanmakuHint: $('hudDanmakuHint'),
-  hudSubtitleHint: $('hudSubtitleHint'),
   hudCodecHint: $('hudCodecHint'),
   hudVolumeBtn: $('hudVolumeBtn'),
   volumeValue: $('volumeValue'),
@@ -164,11 +165,6 @@ const elements = {
   danmakuToggleBtn: $('danmakuToggleBtn'),
   danmakuOpacitySelect: $('danmakuOpacitySelect'),
   danmakuDensitySelect: $('danmakuDensitySelect'),
-  subtitleToggleBtn: $('subtitleToggleBtn'),
-  subtitleTranslateBtn: $('subtitleTranslateBtn'),
-  subtitleAsrBtn: $('subtitleAsrBtn'),
-  subtitleTrackSelect: $('subtitleTrackSelect'),
-  subtitleBilingualBtn: $('subtitleBilingualBtn'),
   subtitleSizeSelect: $('subtitleSizeSelect'),
 
   videoTitle: $('videoTitle'),
@@ -258,6 +254,7 @@ const state = {
   danmakuOpacity: '0.95',
   danmakuDensity: 'balanced',
   siteLang: DEFAULT_TARGET_LANG,
+  frameTranslateEnabled: true,
   subtitleEnabled: true,
   subtitleTranslateEnabled: true,
   subtitleBilingual: true,
@@ -283,13 +280,14 @@ const systemNotices = createSystemNotices({ container: elements.systemNotices, t
 const feedTabsUi = createFeedTabsUi({ elements, t, onSelect: (kind) => loadFeed(kind) });
 const customFeedPages = new Map();
 
-// Text printed on covers: recognized and translated on the backend, drawn over the cover on the client.
-async function translateCoverTexts(texts, targetLang, mode = 'cover') {
+// Shared by covers, paused video frames and the search bar.
+async function translateTexts(texts, targetLang, mode = 'cover', { signal, sourceLang } = {}) {
   const res = await fetch('/api/translate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     // 'cover' asks for short headline-style text; 'subtitle' is a plain translation. Neither answers a question the way the old 'comment' prompt did.
-    body: JSON.stringify({ texts, mode, targetLang }),
+    body: JSON.stringify({ texts, mode, targetLang, sourceLang }),
+    signal,
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || !json.ok) {
@@ -304,7 +302,7 @@ async function translateCoverTexts(texts, targetLang, mode = 'cover') {
 
 const coverTranslator = createCoverTranslator({
   ocr: createCoverOcr(),
-  translateTexts: translateCoverTexts,
+  translateTexts,
   getTargetLang: () => state.siteLang,
   onMissingModel: (category) =>
     systemNotices.show({
@@ -334,6 +332,42 @@ syncCoverSettingsHint();
 elements.coverModeSelect.addEventListener('change', () => {
   coverTranslator.setSettings({ mode: elements.coverModeSelect.value });
   syncCoverSettingsHint();
+});
+
+const frameTranslator = createFrameTranslator({
+  video: elements.videoPlayer,
+  isEnabled: () => state.frameTranslateEnabled && Boolean(state.data),
+  getTargetLang: () => state.siteLang,
+  translateTexts,
+  render: createFrameOverlay({
+    video: elements.videoPlayer,
+    layer: $('frameTranslations'),
+    controls: $('playerControlsOverlay'),
+    subtitles: elements.subtitleOverlay,
+  }),
+  setBusy: (busy) => $('frameTranslateBusy').classList.toggle('hidden', !busy),
+  onError: (err) => {
+    const missing = err.code === 'MODEL_NOT_INSTALLED';
+    const missingKey = err.category === 'translate' ? 'models.translateMissingPill' : 'frameTr.ocrMissing';
+    systemNotices.show({
+      id: 'frame-translate',
+      level: missing ? 'warn' : 'error',
+      text: t(missing ? missingKey : 'frameTr.failed'),
+      onClick: missing ? () => modelsUi.openModal(err.category) : null,
+    });
+  },
+});
+
+function syncFrameToggle() {
+  elements.frameTranslateToggle.classList.toggle('is-checked', state.frameTranslateEnabled);
+  elements.frameTranslateToggle.setAttribute('aria-checked', String(state.frameTranslateEnabled));
+}
+elements.frameTranslateToggle.addEventListener('click', () => {
+  state.frameTranslateEnabled = !state.frameTranslateEnabled;
+  syncFrameToggle();
+  savePrefs();
+  systemNotices.dismiss('frame-translate');
+  frameTranslator.refresh();
 });
 
 const danmakuRenderer = new DanmakuRenderer(elements.danmakuLayer, elements.videoPlayer);
@@ -898,6 +932,7 @@ function routeFromUrl() {
 // ---------------------------------------------------------------------------
 
 function destroyDashPlayer() {
+  frameTranslator.reset();
   if (state.dashPlayer) {
     try {
       state.dashPlayer.destroy();
@@ -913,6 +948,7 @@ function destroyDashPlayer() {
 function startPlayback(startTimeSeconds = 0, autoPlay = true) {
   const data = state.data;
   if (!data) return;
+  frameTranslator.reset();
   clearError();
   showOverlay(t('player.streamsOverlay'));
 
@@ -1237,6 +1273,7 @@ function savePrefs() {
       opacity: state.danmakuOpacity,
       density: state.danmakuDensity,
       siteLang: state.siteLang,
+      frameTranslateEnabled: state.frameTranslateEnabled,
       subtitleEnabled: state.subtitleEnabled,
       subtitleTranslateEnabled: state.subtitleTranslateEnabled,
       subtitleBilingual: state.subtitleBilingual,
@@ -1256,6 +1293,7 @@ function loadPrefs() {
       if (typeof saved[key] === 'boolean') state[target] = saved[key];
     };
     bool('enabled', 'danmakuEnabled');
+    bool('frameTranslateEnabled', 'frameTranslateEnabled');
     bool('subtitleEnabled', 'subtitleEnabled');
     bool('subtitleTranslateEnabled', 'subtitleTranslateEnabled');
     bool('subtitleBilingual', 'subtitleBilingual');
@@ -1284,6 +1322,7 @@ function loadPrefs() {
   state.search.order = elements.searchOrderSelect.value || 'totalrank';
   state.search.duration = elements.searchDurationSelect.value || '0';
   renderLanguageSelect();
+  syncFrameToggle();
   subtitleUi.syncPrefsUi();
   updateDanmakuControls();
 }
@@ -1316,7 +1355,10 @@ const modelsUi = createModelsController({
   t,
   onModelInstalled: (category) => {
     if (category === 'translate' || category === 'gpu') warmupTranslator();
-    if (category === 'ocr' || category === 'translate') coverTranslator.reset();
+    if (category === 'ocr' || category === 'translate') {
+      coverTranslator.reset();
+      frameTranslator.refresh();
+    }
     subtitleUi.handleModelInstalled(category);
   },
   onModelsChanged: () => {
@@ -1405,7 +1447,7 @@ elements.searchTranslateBtn.addEventListener('click', async () => {
   elements.searchTranslateBtn.disabled = true;
   elements.searchTranslateBtn.textContent = t('header.searchTranslating');
   try {
-    const [translated] = await translateCoverTexts([text], 'zh', 'subtitle');
+    const [translated] = await translateTexts([text], 'zh', 'subtitle');
     const out = String(translated || '').trim();
     // Typing while it worked wins over the late result.
     if (out && elements.searchInput.value.trim() === text) elements.searchInput.value = out;
@@ -1591,6 +1633,7 @@ elements.siteLangSelect.addEventListener('change', async () => {
   savePrefs();
   danmakuRenderer.setTargetLang(state.siteLang);
   coverTranslator.reset({ resetOcr: false });
+  frameTranslator.refresh({ reuseOcr: true });
   await i18n.setLocale(state.siteLang);
   applyUiLanguage();
   subtitleUi.setTargetLang(state.siteLang);

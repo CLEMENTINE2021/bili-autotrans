@@ -549,12 +549,21 @@ test('createOcrComponent recognizes covers on backend, deduplicates cache, and p
       uninstalled.recognizeCover('https://i0.hdslb.com/bfs/archive/missing.jpg'),
       (err) => isModelNotInstalledError(err) && err.category === 'ocr'
     );
+    const frame = { width: 160, height: 96, rgba: new Uint8ClampedArray(160 * 96 * 4) };
+    await assert.rejects(
+      uninstalled.recognizeFrame(frame),
+      (err) => isModelNotInstalledError(err) && err.category === 'ocr'
+    );
 
     const component = createOcrComponent({ dataDir: dir, fetchFn, loadOrtModule, decodeImageFn });
 
     const p1 = component.recognizeCover('https://i0.hdslb.com/bfs/archive/one.jpg');
     const p2 = component.recognizeCover('https://i0.hdslb.com/bfs/archive/two.jpg');
     const p3 = component.recognizeCover('https://i0.hdslb.com/bfs/archive/three.jpg', { priority: true });
+    const abort = new AbortController();
+    const cancelled = component.recognizeFrame(frame, { signal: abort.signal });
+    abort.abort();
+    await assert.rejects(cancelled, { name: 'AbortError' });
     releaseFirstFetch();
 
     const [r1, r2, r3] = await Promise.all([p1, p2, p3]);
@@ -575,12 +584,52 @@ test('createOcrComponent recognizes covers on backend, deduplicates cache, and p
     // Equivalent raw and /api/cover-wrapped URL hit the backend cache without another fetch.
     const cached = await component.recognizeCover('/api/cover?url=' + encodeURIComponent('https://i0.hdslb.com/bfs/archive/one.jpg'));
     assert.equal(cached.lines[0].text, '甲乙');
+    const recognized = await component.recognizeFrame(frame);
+    assert.equal(recognized.lines[0].text, '甲乙');
     assert.equal(fetchOrder.length, 3);
 
     await component.uninstallModel();
     assert.equal(releasedCount, 2);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('POST /api/ocr/frame accepts only bounded RGBA frames and reports missing models', async () => {
+  const frames = [];
+  const ocrComponent = {
+    recognizeFrame: async (image, { signal }) => {
+      assert.equal(signal.aborted, false);
+      frames.push(image);
+      if (frames.length === 1) {
+        throw Object.assign(new Error('missing'), { code: 'MODEL_NOT_INSTALLED', category: 'ocr' });
+      }
+      return { width: image.width, height: image.height, lines: [] };
+    },
+  };
+  const server = createAppServer({ port: 0, ocrComponent });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const url = `http://127.0.0.1:${server.address().port}/api/ocr/frame`;
+    const pixels = new Uint8ClampedArray([42, 50, 62, 255, 2, 5, 9, 255]);
+    const post = (size, body = pixels, type = 'application/octet-stream') =>
+      fetch(`${url}?${size}`, { method: 'POST', headers: { 'Content-Type': type }, body });
+    const size = 'width=2&height=1';
+    assert.equal((await post(size, '{}', 'application/json')).status, 415);
+    for (const dimensions of ['', 'width=0&height=1', 'width=1.5&height=2', 'width=1281&height=1']) {
+      assert.equal((await post(dimensions)).status, 400);
+    }
+    assert.equal((await post(size, pixels.slice(1))).status, 400);
+    assert.equal((await post(size, new Uint8Array(12))).status, 400);
+    assert.equal(frames.length, 0);
+    const missing = await post(size);
+    assert.equal(missing.status, 409);
+    assert.equal((await missing.json()).category, 'ocr');
+    const response = await post(size);
+    assert.deepEqual(await response.json(), { ok: true, width: 2, height: 1, lines: [] });
+    assert.deepEqual(frames[1], { width: 2, height: 1, rgba: pixels });
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
   }
 });
 

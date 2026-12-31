@@ -6,7 +6,6 @@ import {
 } from './langDetect.js';
 import { SubtitleRenderer, findActiveSubtitles, formatVttTimestamp } from './subtitleRenderer.js';
 
-const ASR_SELECT_VALUE = '__asr__';
 
 /**
  * Coordinates Bilibili native subtitle fetching, switching between native tracks and local
@@ -60,9 +59,6 @@ export function createSubtitleController({
     onTranslatorStatus: updateTranslatorTooltip,
     onTranslateError: (msg) => {
       const title = t('subtitle.translateHintTitle', { msg });
-      if (elements.subtitleTranslateBtn) {
-        elements.subtitleTranslateBtn.title = title;
-      }
       if (elements.lmtTranslateToggleBtn) {
         elements.lmtTranslateToggleBtn.title = title;
       }
@@ -574,44 +570,6 @@ export function createSubtitleController({
             : t('subtitle.asrRetry');
       }
     }
-
-    elements.subtitleAsrBtn?.classList.remove('hidden');
-    setHudOpt(elements.subtitleAsrBtn, {
-      text: inAsr ? t('subtitle.hudSourceToNative') : t('subtitle.hudSourceToAsr'),
-      active: inAsr,
-    });
-  }
-
-  function updateSubtitleTrackSelect() {
-    const select = elements.subtitleTrackSelect;
-    if (!select) return;
-    select.innerHTML = '';
-
-    for (const track of activeTracks) {
-      const opt = document.createElement('option');
-      opt.value = track.lan;
-      opt.textContent = t('subtitle.trackNativePrefix', {
-        label: `${track.lanDoc || track.lan}${track.isAi ? ' (AI)' : ''}`,
-      });
-      select.appendChild(opt);
-    }
-
-    if (usingAsrSubtitles) {
-      const asrOpt = document.createElement('option');
-      asrOpt.value = ASR_SELECT_VALUE;
-      asrOpt.textContent = t('subtitle.trackAsrOption');
-      select.appendChild(asrOpt);
-    }
-
-    if (usingAsrSubtitles) {
-      select.value = ASR_SELECT_VALUE;
-      select.classList.remove('hidden');
-    } else if (activeTracks.length > 0) {
-      select.value = selectedLan || activeTracks[0].lan;
-      select.classList.remove('hidden');
-    } else {
-      select.classList.add('hidden');
-    }
   }
 
   function updateControlsUi() {
@@ -628,55 +586,18 @@ export function createSubtitleController({
     elements.translateAllSubtitlesBtn?.classList.toggle('hidden', !hasSubtitles || nativeMatched || stats.translatable === 0);
     elements.exportSubtitlesVttBtn?.classList.toggle('hidden', !hasSubtitles);
 
-    let subtitleText;
-    let subtitleBtnActive = false;
-    if (!state.subtitleEnabled) {
-      subtitleText = t('subtitle.hudToggleOff');
-    } else if (hasSubtitles) {
-      subtitleText = t('subtitle.hudToggleTrack', { track: selectedLanDoc || selectedLan || t('subtitle.hudToggleOn') });
-      subtitleBtnActive = true;
-    } else if (usingAsrSubtitles) {
-      if (isAsrBusy()) {
-        subtitleText = t('subtitle.hudToggleAsrBusy');
-        subtitleBtnActive = true;
-      } else if (asrState === 'error') {
-        subtitleText = t('subtitle.hudToggleAsrError');
-      } else {
-        subtitleText = t('subtitle.hudToggleNone');
-      }
-    } else if (isLoadingSubtitles) {
-      subtitleText = t('subtitle.hudToggleChecking');
-    } else if (subtitleLoadError) {
-      subtitleText = t('subtitle.hudToggleFailed');
-    } else if (!isSiteLoggedIn() || needLogin) {
-      subtitleText = t('subtitle.hudToggleNeedLogin');
-    } else {
-      subtitleText = t('subtitle.hudToggleNone');
-    }
-    setHudOpt(elements.subtitleToggleBtn, {
-      text: subtitleText,
-      active: subtitleBtnActive,
-      title: subtitleLoadError || t('subtitle.hudToggleTitle'),
-    });
+    elements.hudSubtitleBtn?.classList.toggle('active', state.subtitleEnabled);
+    elements.hudSubtitleBtn?.setAttribute('aria-pressed', String(state.subtitleEnabled));
     setBlueprintSwitch(elements.lmtSubtitleEnableBtn, {
       checked: state.subtitleEnabled,
     });
 
     const trActive = Boolean(state.subtitleTranslateEnabled);
-    setHudOpt(elements.subtitleTranslateBtn, {
-      text: t('subtitle.hudTranslateToggle', { state: trActive ? t('common.on') : t('common.off') }),
-      active: trActive,
-    });
     setBlueprintSwitch(elements.lmtTranslateToggleBtn, {
       checked: trActive,
     });
 
     const bilingualTitle = trActive ? t('subtitle.bilingualTitle') : t('subtitle.bilingualNeedTranslateTitle');
-    setHudOpt(elements.subtitleBilingualBtn, {
-      active: state.subtitleBilingual,
-      disabled: !trActive,
-      title: bilingualTitle,
-    });
     setBlueprintSwitch(elements.lmtBilingualBtn, {
       checked: state.subtitleBilingual,
       disabled: !trActive,
@@ -684,7 +605,6 @@ export function createSubtitleController({
     });
 
     renderNativeTrackControls();
-    updateSubtitleTrackSelect();
     updateSourceModeControlsUi();
     updateCurrentSubtitleBadge(stats);
     updateTimelineTranslationsAndStats();
@@ -983,7 +903,7 @@ export function createSubtitleController({
       return;
     }
     const matchingSiteTrack = findMatchingNativeTrack(state.siteLang);
-    const targetLan = requestedLan && requestedLan !== ASR_SELECT_VALUE
+    const targetLan = requestedLan
       ? requestedLan
       : matchingSiteTrack?.lan ||
         (activeTracks.some((tr) => tr.lan === lastOfficialLan)
@@ -1135,14 +1055,6 @@ export function createSubtitleController({
     }
   }
 
-  function toggleSourceMode() {
-    if (usingAsrSubtitles) {
-      switchToNativeMode();
-    } else {
-      switchToAsrMode();
-    }
-  }
-
   function toggleSubtitleTranslation() {
     state.subtitleTranslateEnabled = !state.subtitleTranslateEnabled;
     renderer.setTranslateEnabled(state.subtitleTranslateEnabled);
@@ -1177,23 +1089,11 @@ export function createSubtitleController({
     }
     switchToAsrMode({ forceRestart: true });
   });
-  elements.subtitleAsrBtn?.addEventListener('click', toggleSourceMode);
 
-  elements.subtitleToggleBtn?.addEventListener('click', toggleSubtitleDisplay);
+  elements.hudSubtitleBtn?.addEventListener('click', toggleSubtitleDisplay);
   elements.lmtSubtitleEnableBtn?.addEventListener('click', toggleSubtitleDisplay);
-  elements.subtitleTranslateBtn?.addEventListener('click', toggleSubtitleTranslation);
   elements.lmtTranslateToggleBtn?.addEventListener('click', toggleSubtitleTranslation);
-  elements.subtitleBilingualBtn?.addEventListener('click', toggleBilingualMode);
   elements.lmtBilingualBtn?.addEventListener('click', toggleBilingualMode);
-
-  elements.subtitleTrackSelect?.addEventListener('change', () => {
-    const val = elements.subtitleTrackSelect.value;
-    if (val === ASR_SELECT_VALUE) {
-      switchToAsrMode();
-      return;
-    }
-    switchToNativeMode(val, { manual: true });
-  });
 
   elements.translateAllSubtitlesBtn?.addEventListener('click', async () => {
     const btn = elements.translateAllSubtitlesBtn;

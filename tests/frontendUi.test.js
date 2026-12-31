@@ -299,11 +299,7 @@ test('createSubtitleController keeps translation node and wires inactive when in
   const elements = {
     subtitleOverlay: makeEl('div', ['hidden']),
     videoPlayer: makeEl('video'),
-    subtitleToggleBtn: makeEl('button'),
-    subtitleTranslateBtn: makeEl('button'),
-    subtitleBilingualBtn: makeEl('button'),
-    subtitleAsrBtn: makeEl('button'),
-    subtitleTrackSelect: makeEl('select'),
+    hudSubtitleBtn: makeEl('button'),
     subtitlesCount: makeEl('span'),
     subtitlesSummaryHint: makeEl('span'),
     subtitlesTimelineHint: makeEl('span'),
@@ -390,6 +386,16 @@ test('createSubtitleController keeps translation node and wires inactive when in
 
   try {
     controller.syncPrefsUi();
+    assert.equal(elements.hudSubtitleBtn.getAttribute('aria-pressed'), 'true');
+    elements.hudSubtitleBtn.click();
+    assert.equal(state.subtitleEnabled, false);
+    assert.equal(elements.hudSubtitleBtn.classList.contains('active'), false);
+    assert.equal(elements.lmtSubtitleEnableBtn.getAttribute('aria-checked'), 'false');
+    elements.lmtSubtitleEnableBtn.click();
+    assert.equal(elements.hudSubtitleBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(elements.hudSubtitleBtn.classList.contains('active'), true);
+    assert.equal(state.subtitleTranslateEnabled, true);
+    assert.equal(state.subtitleBilingual, true);
 
     // 1. Not logged in, native subtitles unavailable -> source, translate, output, and wires must all be bad
     fetchPlan.subtitles = {

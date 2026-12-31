@@ -1,5 +1,5 @@
 /**
- * Cover-text OCR (PaddleOCR PP-OCRv5 mobile, ONNX): downloaded on demand into the user data directory
+ * Cover and paused-frame OCR (PaddleOCR PP-OCRv5 mobile, ONNX): downloaded on demand into the user data directory
  * and executed on the Node.js backend via onnxruntime-web (WASM) + ffmpeg image decoding. Nothing is
  * downloaded implicitly and browsers never download ONNX models or run OCR locally.
  *
@@ -784,10 +784,12 @@ export function createOcrComponent({
     await current?.recSession?.release?.().catch(() => {});
   }
 
-  async function runRecognitionOnImage(url) {
-    const { body } = await fetchCoverBytes(url, { fetchFn });
-    const decode = decodeImageFn || ((buf) => decodeImageWithFfmpeg(buf, { ffmpegBin }));
-    const image = await decode(body);
+  async function runRecognitionOnImage({ url, image }) {
+    if (!image) {
+      const { body } = await fetchCoverBytes(url, { fetchFn });
+      const decode = decodeImageFn || ((buf) => decodeImageWithFfmpeg(buf, { ffmpegBin }));
+      image = await decode(body);
+    }
     if (workerPool) {
       if (!isInstalled()) {
         throw new ModelNotInstalledError('ocr', '封面文字识别模型尚未下载');
@@ -802,13 +804,38 @@ export function createOcrComponent({
     while (activeSlots < maxConcurrency && jobQueue.length > 0) {
       const job = jobQueue.shift();
       activeSlots += 1;
-      runRecognitionOnImage(job.url)
+      runRecognitionOnImage(job)
         .then(job.resolve, job.reject)
         .finally(() => {
           activeSlots -= 1;
           drainQueue();
         });
     }
+  }
+
+  function enqueue(input, priority, signal) {
+    return new Promise((resolve, reject) => {
+      signal?.throwIfAborted();
+      const job = { ...input, resolve, reject };
+      signal?.addEventListener('abort', () => {
+        const index = jobQueue.indexOf(job);
+        if (index < 0) return; // An active inference finishes in its worker.
+        jobQueue.splice(index, 1);
+        reject(signal.reason);
+      }, { once: true });
+      if (priority) jobQueue.unshift(job);
+      else jobQueue.push(job);
+      drainQueue();
+    });
+  }
+
+  // Frames share the cover worker pool, but never enter its URL cache or ffmpeg decoder.
+  async function recognizeFrame(image, { signal } = {}) {
+    if (!isInstalled()) throw new ModelNotInstalledError('ocr', '文字识别模型尚未下载');
+    if (jobQueue.filter((job) => job.image).length >= 8) {
+      throw Object.assign(new Error('OCR queue full'), { statusCode: 429 });
+    }
+    return enqueue({ image }, true, signal);
   }
 
   function recognizeCover(rawUrl, { priority = false } = {}) {
@@ -831,12 +858,7 @@ export function createOcrComponent({
       return cached;
     }
 
-    const promise = new Promise((resolve, reject) => {
-      const job = { url: normalizedUrl, resolve, reject };
-      if (priority) jobQueue.unshift(job);
-      else jobQueue.push(job);
-      void drainQueue();
-    });
+    const promise = enqueue({ url: normalizedUrl }, priority);
     resultCache.set(normalizedUrl, promise);
     promise.catch(() => {
       if (resultCache.get(normalizedUrl) === promise) resultCache.delete(normalizedUrl);
@@ -882,6 +904,7 @@ export function createOcrComponent({
     fileFor,
     isInstalled,
     recognizeCover,
+    recognizeFrame,
     getConcurrency: () => maxConcurrency,
     clearCache: () => resultCache.clear(),
   };

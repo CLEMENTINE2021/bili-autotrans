@@ -72,10 +72,6 @@ export function createPopMenus({ elements, t, getPlayback }) {
     elements.hudSpeedBtn.textContent = speed === '1' ? t('player.speed') : `${speed}x`;
     elements.hudDanmakuHint.textContent =
       `${shortOptionLabel(elements.danmakuOpacitySelect, '')} · ${shortOptionLabel(elements.danmakuDensitySelect, '')}`;
-    elements.hudSubtitleHint.textContent = t('subtitle.hudSizeHint', {
-      size: shortOptionLabel(elements.subtitleSizeSelect, ''),
-    });
-    elements.hudSubtitleBtn.classList.toggle('active', elements.subtitleToggleBtn.classList.contains('active'));
   }
 
   // Quality menu: resolutions on the main page, codecs of the current resolution on the advanced page.
@@ -232,11 +228,6 @@ export function createPopMenus({ elements, t, getPlayback }) {
     for (const section of document.querySelectorAll('.hud-pop-section[data-mirror]')) {
       mirrorSelectInto(section);
     }
-    new MutationObserver(updateHudTriggers).observe(elements.subtitleToggleBtn, {
-      attributes: true,
-      attributeFilter: ['class'],
-    });
-
     for (const menu of elements.hudMenus) {
       const trigger = menu.querySelector('.hud-menu-trigger');
       const pop = menu.querySelector('.hud-pop');

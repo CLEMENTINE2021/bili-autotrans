@@ -5,6 +5,22 @@
  */
 const MAX_CACHED = 300;
 
+export async function readOcrResponse(res) {
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.ok) {
+    const err = new Error(json.error || `HTTP ${res.status}`);
+    err.code = json.code || '';
+    err.category = json.category || 'ocr';
+    err.status = res.status;
+    throw err;
+  }
+  return {
+    width: json.width,
+    height: json.height,
+    lines: json.lines || [],
+  };
+}
+
 export function createCoverOcr({ endpoint = '/api/ocr/recognize', fetchFn = fetch } = {}) {
   const cache = new Map(); // cover url -> Promise<{ width, height, lines }>
 
@@ -18,19 +34,7 @@ export function createCoverOcr({ endpoint = '/api/ocr/recognize', fetchFn = fetc
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url, priority: Boolean(priority) }),
       });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.ok) {
-        const err = new Error(json.error || `HTTP ${res.status}`);
-        err.code = json.code || '';
-        err.category = json.category || 'ocr';
-        err.status = res.status;
-        throw err;
-      }
-      return {
-        width: json.width,
-        height: json.height,
-        lines: json.lines || [],
-      };
+      return readOcrResponse(res);
     })();
 
     cache.set(url, promise);

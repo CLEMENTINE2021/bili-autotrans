@@ -469,6 +469,39 @@
   to { opacity: 1; filter: blur(0); }
 }
 
+/* Translated text in a paused video. Leave the whole picture clickable. */
+.frame-translations,
+.frame-translate-busy {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.frame-translations {
+  inset: 0;
+  overflow: hidden;
+}
+
+.frame-translations .frame-tr-block {
+  transform: none;
+  padding: 0.06em 0.26em;
+  line-height: 1.16;
+  font-weight: 600;
+  white-space: pre-wrap;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.frame-translate-busy {
+  top: 12px;
+  right: 12px;
+  background: rgba(8, 8, 8, 0.8);
+  border-radius: var(--radius-sm);
+  padding: 5px 9px;
+  color: #fff;
+  font-size: 0.8rem;
+}
+
 /* Subtitle overlay */
 
 .subtitle-overlay {
@@ -540,6 +573,11 @@ button.system-notice:hover {
 
 .other-settings-pop {
   min-width: 220px;
+}
+
+.other-settings-pop .bp-toggle-label {
+  white-space: normal;
+  text-align: start;
 }
 
 .other-settings-title {

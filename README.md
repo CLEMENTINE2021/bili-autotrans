@@ -39,7 +39,7 @@ Two things are worth doing right after the first launch:
 
 <img width="459" height="433" alt="Screenshot_2026-12-01_23-57-50" src="https://github.com/user-attachments/assets/cc5ff657-0f99-4eff-bcc7-5c225e2274ee" /> <img width="433" height="455" alt="Screenshot_2026-12-01_23-57-48" src="https://github.com/user-attachments/assets/c4564d51-d203-48d1-9abe-ba085aab6fe2" />
 
-- **Cover translation.** PaddleOCR reads the lettering in your browser and the same local model translates it. See [Translating the text on covers](#translating-the-text-on-covers).
+- **Cover translation.** PaddleOCR reads the lettering on the server and the same local model translates it. See [Translating the text on covers](#translating-the-text-on-covers).
 - **Titles, descriptions, comments and danmaku** shown in your language through Bilibili's own localized responses.
 - **Player** with DASH playback (`dash.js`), up to 1080p without logging in, home recommendations, custom home tabs (a ranking or a keyword search, with your own filters), rankings, related videos and search.
 - **Danmaku** rendered over the video and kept in sync with playback, speed changes and seeking.
@@ -80,7 +80,7 @@ Everything is stored per user and downloaded the first time you use the feature:
 | --- | --- | --- |
 | Index-Translate-2B (Q4_K_M) | about 1.3 GB | translation |
 | SenseVoice (int8) + Silero VAD | about 230 MB | speech-to-text |
-| PaddleOCR PP-OCRv5 mobile | about 21 MB | reading text on covers |
+| PaddleOCR PP-OCRv5 mobile | about 21 MB | reading covers and paused video frames |
 
 Models come from Hugging Face (and one file from GitHub). If Hugging Face is slow or blocked for you, set `HF_ENDPOINT` to a mirror.
 
@@ -96,9 +96,15 @@ It holds the models, the translation and speech-to-text caches, and your saved B
 
 Translation runs on the CPU by default, and on the GPU through Metal on Apple silicon. On Windows and Linux (x64) you can add GPU acceleration afterwards: open **Models** and install **GPU acceleration** (Vulkan, works with NVIDIA, AMD and Intel graphics, about 73 MB). It is downloaded from the npm registry, checked against the checksum in `package-lock.json`, and stored in the data directory, so the installer stays small. Installing or removing it reloads the translation model; no restart is needed. If the npm registry is slow or blocked for you, set `BILI_AUTOTRANS_NPM_REGISTRY` to a mirror.
 
+### Translating a paused video
+
+Pause a video to translate text in the picture into the selected language. Seek while paused to read a different frame. The translations disappear when playback resumes. **Other settings → Translate text on pause** is on by default and works independently of subtitles and cover translation.
+
+This uses the same **Cover text recognition** and **Text translation** models. The browser sends only the paused video frame to the app server, without the player controls, subtitle overlay or danmaku. In server mode this is the computer hosting the app. The app does not save the image. Translated text uses the usual translation cache.
+
 ### Translating the text on covers
 
-Many covers carry their key information as lettering. Open **Models** and install **Cover text recognition** (PaddleOCR PP-OCRv5 mobile, about 21 MB, downloaded from the PaddleOCR model host and checked against pinned SHA-256 values). The text is read on your computer by the app (ONNX Runtime in a few background threads, CPU only), translated by the local translation model, and drawn over the cover. **Other settings** (left of **Models**) → **Cover settings** chooses how it works: **Translate on hover** reads and translates a cover when the pointer rests on it and shows the translation only while the pointer stays there; **Translate all covers** translates every cover as it scrolls into view, shows the translations all the time, and hides them while the pointer is on a cover so the original lettering can be seen. Related videos next to the player work the same way. Nothing is read or translated while the site language is Chinese. If the model host is slow for you, set `BILI_AUTOTRANS_OCR_BASE_URL` to a mirror that serves the same archive names.
+Many covers carry their key information as lettering. Open **Models** and install **Cover text recognition** (PaddleOCR PP-OCRv5 mobile, about 21 MB, downloaded from the PaddleOCR model host and checked against pinned SHA-256 values). The text is read on your computer by the app (ONNX Runtime in a few background threads, CPU only), translated by the local translation model, and drawn over the cover. **Other settings** (left of **Models**) → **Cover settings** chooses how it works: **Translate on hover** reads and translates a cover when the pointer rests on it and shows the translation only while the pointer stays there; **Translate all covers** translates every cover as it scrolls into view, shows the translations all the time, and hides them while the pointer is on a cover so the original lettering can be seen. Related videos next to the player work the same way. Cover translation is skipped when the site language is Simplified Chinese. If the model host is slow for you, set `BILI_AUTOTRANS_OCR_BASE_URL` to a mirror that serves the same archive names.
 
 ## Run from source
 
